@@ -180,6 +180,9 @@ public class WordService {
                         } catch (IllegalArgumentException e) {
                             throw new IllegalArgumentException("不合法的 level 值：" + levelStr);
                         }
+                        if (level.getLanguage() != book.getLanguage()) {
+                            throw new IllegalArgumentException("等級 " + level + " 與單字本語言不符");
+                        }
                     }
 
                     Word word = new Word();
