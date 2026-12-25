@@ -1,5 +1,6 @@
 package com.linguamastery.api.config;
 
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -72,7 +73,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, String>> handleMaxSize(MaxUploadSizeExceededException e) {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
                 .body(Map.of("message", "檔案超過大小限制（最大 5MB）"));
     }
 
@@ -87,8 +88,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("message", "檔案讀取失敗，請確認格式正確"));
     }
 
+    /** InvalidParameterException：網址參數編碼錯誤（例如 %zz）。它也是 IllegalStateException，不另外處理會變成 403 */
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            MultipartException.class})
+            MultipartException.class, InvalidParameterException.class})
     public ResponseEntity<Map<String, String>> handleMalformed(Exception e) {
         return ResponseEntity.badRequest().body(Map.of("message", "請求格式錯誤"));
     }

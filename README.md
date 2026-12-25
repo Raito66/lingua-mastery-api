@@ -12,7 +12,7 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 
 ### 技術棧
 
-- **框架**：Spring Boot 3.5.16
+- **框架**：Spring Boot 4.2.1
 - **語言**：Java 21
 - **資料庫**：PostgreSQL
 - **ORM**：Spring Data JPA / Hibernate
@@ -130,11 +130,18 @@ app:
 
 順序可能調整，三個專案（API、Web、App）共用這份規劃。
 
+**已完成**
+- 閃卡、選擇題、間隔重複複習、單字養成與圖鑑
+- 單字庫：日文 N5、N4，英文基礎、多益，共 3,002 字，都有例句和中文翻譯
+- 每日新單字目標、連續學習天數
+- 登入自動延長、登出其他裝置、忘記密碼
+- 後端升級到 Spring Boot 4
+
 **下一版**
-- 升級到 Spring Boot 4
 - 資料庫改用 Flyway 管理結構變更
 
 **之後**
+- 會中文的人學日文：漢字單字只考讀音，並專練和中文意思不同的字（例如「手紙」是信、「新聞」是報紙）
 - 單字庫加入日文 N3～N1
 - 匯入 Anki 單字本（`.apkg`）
 - 分享自己的單字本
@@ -153,7 +160,7 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 
 ### Tech Stack
 
-- **Framework**: Spring Boot 3.5.16
+- **Framework**: Spring Boot 4.2.1
 - **Language**: Java 21
 - **Database**: PostgreSQL
 - **ORM**: Spring Data JPA / Hibernate
@@ -271,11 +278,18 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 
 The order may change. The API, Web and App projects share this roadmap.
 
+**Done**
+- Flashcards, multiple choice quiz, spaced repetition, word creatures and their collection
+- Word library: Japanese N5 and N4, basic English and TOEIC, 3,002 words in total, all with example sentences and Chinese translations
+- Daily new-word goal and learning streak
+- Sign-in that extends itself, signing out other devices, password reset
+- Backend upgraded to Spring Boot 4
+
 **Next release**
-- Upgrade to Spring Boot 4
 - Manage database schema changes with Flyway
 
 **Later**
+- Japanese for Chinese readers: quiz only the reading of kanji words, plus practice for words whose meaning differs from Chinese (e.g. 手紙 means "letter", 新聞 means "newspaper")
 - Japanese N3–N1 in the word library
 - Import Anki decks (`.apkg`)
 - Share your own word books
@@ -287,6 +301,10 @@ The order may change. The API, Web and App projects share this roadmap.
 ---
 
 ## 更新日誌 / Changelog
+
+### v1.0.9 (2026-12-26)
+- 安全：升級到 Spring Boot 4.2.1（Spring Framework 7、Spring Security 7、Hibernate 7、Jackson 3），並更新 JWT 套件
+- 功能和 API 格式不變，已登入的使用者不用重新登入
 
 ### v1.0.8 (2026-12-26)
 - 新增：持續使用會自動延長登入，90 天沒使用才需重新登入。回應標頭 `X-New-Token` 會帶新的 token
@@ -410,6 +428,10 @@ The order may change. The API, Web and App projects share this roadmap.
 - 初始版本：使用者驗證、單字書 CRUD、閃卡測驗、學習統計
 
 ---
+
+### v1.0.9 (2026-12-26)
+- Security: upgraded to Spring Boot 4.2.1 (Spring Framework 7, Spring Security 7, Hibernate 7, Jackson 3), with a newer JWT library
+- No changes to features or the API format; nobody needs to sign in again
 
 ### v1.0.8 (2026-12-26)
 - Add: sign-in is extended automatically while in use and only expires after 90 days without use. The `X-New-Token` response header carries the new token

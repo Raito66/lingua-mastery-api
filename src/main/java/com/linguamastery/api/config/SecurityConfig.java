@@ -63,11 +63,11 @@ public class SecurityConfig {
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder() {
             @Override
-            public String encode(CharSequence rawPassword) {
-                if (rawPassword.toString().getBytes(StandardCharsets.UTF_8).length > 72) { // BCrypt 的上限
+            protected String encodeNonNullPassword(String rawPassword) {
+                if (rawPassword.getBytes(StandardCharsets.UTF_8).length > 72) { // BCrypt 的上限
                     throw new IllegalArgumentException("密碼太長，最多 72 個英數字元");
                 }
-                return super.encode(rawPassword);
+                return super.encodeNonNullPassword(rawPassword);
             }
         };
     }

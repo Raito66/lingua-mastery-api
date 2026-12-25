@@ -13,6 +13,11 @@ spring:
         format_sql: true
     show-sql: false
     open-in-view: false  # 否則寄信、匯入 CSV 時整段都佔著資料庫連線
+  jackson:
+    factory:
+      constraints:
+        read:
+          max-document-length: 262144  # 256 KB。避免有人送超大 JSON 用光記憶體（檔案上傳另有 5 MB 限制）
   servlet:
     multipart:
       max-file-size: 5MB
