@@ -1,6 +1,6 @@
 ### 變數設定（登入後把 token 貼到這裡）
 @baseUrl = http://localhost:8080
-@token = eyJhbGciOiJIUzM4NCJ9.eyJzdWIiOiJ0ZXN0QGV4YW1wbGUuY29tIiwiaWF0IjoxNzc4Nzk3ODk2LCJleHAiOjE3Nzg4ODQyOTZ9.daeH2dy3zihhqahIVY-gHHS6lYp6YqNFMz0-Zh0LVpCMDuQ_0qV3YCoD9QvsOT_9
+@token = 
 
 ### ==================== 認證 ====================
 

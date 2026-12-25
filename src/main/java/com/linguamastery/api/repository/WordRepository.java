@@ -30,7 +30,7 @@ public interface WordRepository extends JpaRepository<Word, Long> {
     List<Object[]> countNewWordsByBookIdsForUser(@Param("bookIds") List<Long> bookIds, @Param("userId") Long userId);
 
     /** 從使用者的其他書隨機取單字，用於選擇題補足錯誤選項 */
-    @Query(value = "SELECT * FROM words w JOIN word_books wb ON w.book_id = wb.id WHERE wb.user_id = :userId AND w.book_id != :bookId ORDER BY RANDOM() LIMIT :limit", nativeQuery = true)
+    @Query(value = "SELECT w.* FROM words w JOIN word_books wb ON w.book_id = wb.id WHERE wb.user_id = :userId AND w.book_id != :bookId ORDER BY RANDOM() LIMIT :limit", nativeQuery = true)
     List<Word> findRandomWordsFromOtherBooks(@Param("userId") Long userId, @Param("bookId") Long bookId, @Param("limit") int limit);
 
     @Modifying

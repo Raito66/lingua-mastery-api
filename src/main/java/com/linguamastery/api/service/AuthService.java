@@ -4,6 +4,7 @@ import com.linguamastery.api.dto.*;
 import com.linguamastery.api.model.User;
 import com.linguamastery.api.repository.UserRepository;
 import com.linguamastery.api.security.JwtTokenProvider;
+import com.linguamastery.api.security.Sha256;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,7 +64,7 @@ public class AuthService {
             throw new IllegalStateException("EMAIL_NOT_VERIFIED");
         }
 
-        String token = jwtTokenProvider.generateToken(user.getEmail());
+        String token = jwtTokenProvider.generateToken(user.getEmail(), user.getPassword());
         return new AuthResponse(token, user.getEmail());
     }
 
@@ -106,7 +107,7 @@ public class AuthService {
     public MessageResponse forgotPassword(ForgotPasswordRequest request) {
         userRepository.findByEmail(request.getEmail()).ifPresent(user -> {
             String token = UUID.randomUUID().toString();
-            user.setResetToken(token);
+            user.setResetToken(Sha256.hex(token)); // 只存雜湊，資料庫外洩時連結不能直接使用
             user.setResetTokenExpiry(LocalDateTime.now().plusMinutes(15));
             userRepository.save(user);
             sendHidingFailure(() -> emailService.sendPasswordResetEmail(user.getEmail(), token));
@@ -116,7 +117,7 @@ public class AuthService {
     }
 
     public MessageResponse resetPassword(ResetPasswordRequest request) {
-        User user = userRepository.findByResetToken(request.getToken())
+        User user = userRepository.findByResetToken(Sha256.hex(request.getToken()))
                 .orElseThrow(() -> new IllegalArgumentException("無效的重設連結"));
 
         if (user.getResetTokenExpiry().isBefore(LocalDateTime.now())) {

@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -20,36 +21,32 @@ import java.util.concurrent.ConcurrentHashMap;
 @Order(1)
 public class RateLimitFilter extends OncePerRequestFilter {
 
+    private static final int MAX_TRACKED_IPS = 10_000;
+
     // 登入：每 IP 每分鐘最多 5 次
     private final Map<String, Bucket> loginBuckets = new ConcurrentHashMap<>();
     // 註冊：每 IP 每 10 分鐘最多 3 次
     private final Map<String, Bucket> registerBuckets = new ConcurrentHashMap<>();
     // 忘記密碼 / 重寄驗證信：每 IP 每 10 分鐘最多 3 次
     private final Map<String, Bucket> emailBuckets = new ConcurrentHashMap<>();
+    // 改密碼：每 IP 每分鐘最多 5 次，避免登入狀態被盜用時拿來猜目前密碼
+    private final Map<String, Bucket> passwordBuckets = new ConcurrentHashMap<>();
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        String path = request.getRequestURI();
+        // 用解碼後的路徑比對，否則 /api/auth/%6Cogin 這種寫法會繞過限流
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
 
-        Bucket bucket = null;
-        if (path.equals("/api/auth/login")) {
-            bucket = loginBuckets.computeIfAbsent(getClientIp(request), ip ->
-                    Bucket.builder()
-                            .addLimit(Bandwidth.classic(5, Refill.intervally(5, Duration.ofMinutes(1))))
-                            .build());
-        } else if (path.equals("/api/auth/register")) {
-            bucket = registerBuckets.computeIfAbsent(getClientIp(request), ip ->
-                    Bucket.builder()
-                            .addLimit(Bandwidth.classic(3, Refill.intervally(3, Duration.ofMinutes(10))))
-                            .build());
-        } else if (path.equals("/api/auth/forgot-password") || path.equals("/api/auth/resend-verification")) {
-            bucket = emailBuckets.computeIfAbsent(getClientIp(request), ip ->
-                    Bucket.builder()
-                            .addLimit(Bandwidth.classic(3, Refill.intervally(3, Duration.ofMinutes(10))))
-                            .build());
-        }
+        Bucket bucket = switch (path) {
+            case "/api/auth/login" -> bucketFor(loginBuckets, request, 5, Duration.ofMinutes(1));
+            case "/api/auth/register" -> bucketFor(registerBuckets, request, 3, Duration.ofMinutes(10));
+            case "/api/auth/forgot-password", "/api/auth/resend-verification" ->
+                    bucketFor(emailBuckets, request, 3, Duration.ofMinutes(10));
+            case "/api/profile/password" -> bucketFor(passwordBuckets, request, 5, Duration.ofMinutes(1));
+            default -> null;
+        };
 
         if (bucket != null && !bucket.tryConsume(1)) {
             response.setStatus(429);
@@ -59,6 +56,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    private Bucket bucketFor(Map<String, Bucket> buckets, HttpServletRequest request, int count, Duration period) {
+        if (buckets.size() >= MAX_TRACKED_IPS) {
+            buckets.clear(); // 避免記憶體無限增加
+        }
+        return buckets.computeIfAbsent(getClientIp(request), ip -> Bucket.builder()
+                .addLimit(Bandwidth.classic(count, Refill.intervally(count, period)))
+                .build());
     }
 
     /**

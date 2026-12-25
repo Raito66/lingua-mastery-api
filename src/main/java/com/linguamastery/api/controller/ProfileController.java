@@ -2,7 +2,7 @@ package com.linguamastery.api.controller;
 
 import com.linguamastery.api.dto.ChangePasswordRequest;
 import com.linguamastery.api.dto.DailyGoalRequest;
-import com.linguamastery.api.dto.MessageResponse;
+import com.linguamastery.api.dto.PasswordChangedResponse;
 import com.linguamastery.api.dto.ProfileRequest;
 import com.linguamastery.api.dto.ProfileResponse;
 import com.linguamastery.api.service.ProfileService;
@@ -41,7 +41,7 @@ public class ProfileController {
     }
 
     @PutMapping("/password")
-    public ResponseEntity<MessageResponse> changePassword(
+    public ResponseEntity<PasswordChangedResponse> changePassword(
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody ChangePasswordRequest request) {
         return ResponseEntity.ok(profileService.changePassword(userDetails.getUsername(), request));

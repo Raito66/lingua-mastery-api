@@ -12,8 +12,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class QuizOptionsTest extends IntegrationTest {
@@ -41,6 +43,20 @@ class QuizOptionsTest extends IntegrationTest {
             assertThat(options).filteredOn(punctual::contains).hasSizeLessThan(2);
             assertThat(options).filteredOn(yes::contains).hasSizeLessThan(2);
         });
+    }
+
+    @Test
+    @DisplayName("單字本的字太少時，用其他單字本的字補足選項")
+    void fillsOptionsFromOtherBooks() throws Exception {
+        User owner = createUser(true);
+        WordBook book = createBook(owner);
+        create(book, "貓");
+        WordBook other = createBook(owner);
+        List.of("狗", "魚", "鳥").forEach(t -> create(other, t));
+
+        mvc.perform(get("/api/quiz/" + book.getId()).with(user(owner.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].options", containsInAnyOrder("貓", "狗", "魚", "鳥")));
     }
 
     /** 單字和翻譯同名，方便對答案 */

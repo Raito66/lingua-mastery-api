@@ -2,11 +2,12 @@ package com.linguamastery.api.service;
 
 import com.linguamastery.api.dto.ChangePasswordRequest;
 import com.linguamastery.api.dto.DailyGoalRequest;
-import com.linguamastery.api.dto.MessageResponse;
+import com.linguamastery.api.dto.PasswordChangedResponse;
 import com.linguamastery.api.dto.ProfileRequest;
 import com.linguamastery.api.dto.ProfileResponse;
 import com.linguamastery.api.model.User;
 import com.linguamastery.api.repository.UserRepository;
+import com.linguamastery.api.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ public class ProfileService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtTokenProvider jwtTokenProvider;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String email) {
@@ -49,7 +51,7 @@ public class ProfileService {
     }
 
     @Transactional
-    public MessageResponse changePassword(String email, ChangePasswordRequest request) {
+    public PasswordChangedResponse changePassword(String email, ChangePasswordRequest request) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("用戶不存在"));
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
@@ -59,7 +61,10 @@ public class ProfileService {
             throw new IllegalArgumentException("新密碼不能與目前密碼相同");
         }
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setResetToken(null); // 先前寄出的重設連結一併作廢
+        user.setResetTokenExpiry(null);
         userRepository.save(user);
-        return new MessageResponse("密碼已更新");
+        return new PasswordChangedResponse("密碼已更新",
+                jwtTokenProvider.generateToken(user.getEmail(), user.getPassword()));
     }
 }

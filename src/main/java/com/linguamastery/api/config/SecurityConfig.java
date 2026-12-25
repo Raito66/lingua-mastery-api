@@ -23,6 +23,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import org.springframework.beans.factory.annotation.Value;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Configuration
@@ -57,7 +58,15 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder() {
+            @Override
+            public String encode(CharSequence rawPassword) {
+                if (rawPassword.toString().getBytes(StandardCharsets.UTF_8).length > 72) { // BCrypt 的上限
+                    throw new IllegalArgumentException("密碼太長，最多 72 個英數字元");
+                }
+                return super.encode(rawPassword);
+            }
+        };
     }
 
     @Bean

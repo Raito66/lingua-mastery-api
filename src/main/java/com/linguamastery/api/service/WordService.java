@@ -15,6 +15,8 @@ import com.linguamastery.api.repository.WordRepository;
 import com.linguamastery.api.repository.WordReviewRepository;
 import com.opencsv.CSVReaderBuilder;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +36,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class WordService {
+
+    private static final Logger log = LoggerFactory.getLogger(WordService.class);
 
     private final WordRepository wordRepository;
     private final WordBookRepository wordBookRepository;
@@ -155,6 +159,13 @@ public class WordService {
 
                     if (wordStr.isEmpty())    throw new IllegalArgumentException("word 不能為空");
                     if (translation.isEmpty()) throw new IllegalArgumentException("translation 不能為空");
+                    if (wordStr.length() > WordRequest.MAX_TEXT || reading.length() > WordRequest.MAX_TEXT
+                            || translation.length() > WordRequest.MAX_TEXT) {
+                        throw new IllegalArgumentException("單字、讀音、翻譯最多 " + WordRequest.MAX_TEXT + " 個字");
+                    }
+                    if (example.length() > WordRequest.MAX_EXAMPLE) {
+                        throw new IllegalArgumentException("例句最多 " + WordRequest.MAX_EXAMPLE + " 個字");
+                    }
                     if (wordRepository.existsByBookIdAndWord(book.getId(), wordStr)) {
                         throw new IllegalArgumentException("單字已存在：" + wordStr);
                     }
@@ -182,9 +193,13 @@ public class WordService {
                     wordRepository.save(word);
                     success++;
 
-                } catch (Exception e) {
+                } catch (IllegalArgumentException e) {
                     failed++;
                     errors.add("第 " + lineNum + " 行：" + e.getMessage());
+                } catch (RuntimeException e) {
+                    log.warn("匯入單字失敗", e); // 資料庫錯誤含 SQL 內容，不回傳給使用者
+                    failed++;
+                    errors.add("第 " + lineNum + " 行：儲存失敗");
                 }
             }
         }

@@ -13,6 +13,8 @@ import jakarta.annotation.PostConstruct;
 @Component
 public class JwtTokenProvider {
 
+    private static final String PASSWORD_CLAIM = "pwd";
+
     private final SecretKey key;
     private final long expirationMs;
 
@@ -27,9 +29,11 @@ public class JwtTokenProvider {
         this.expirationMs = expirationMs;
     }
 
-    public String generateToken(String email) {
+    /** token 帶有密碼雜湊的指紋，改密碼或重設密碼後，之前發出的 token 就會失效 */
+    public String generateToken(String email, String passwordHash) {
         return Jwts.builder()
                 .subject(email)
+                .claim(PASSWORD_CLAIM, Sha256.hex(passwordHash))
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(key)
@@ -43,6 +47,15 @@ public class JwtTokenProvider {
                 .parseSignedClaims(token)
                 .getPayload()
                 .getSubject();
+    }
+
+    public boolean isIssuedForPassword(String token, String passwordHash) {
+        return Sha256.hex(passwordHash).equals(Jwts.parser()
+                .verifyWith(key)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .get(PASSWORD_CLAIM));
     }
 
     public boolean validateToken(String token) {

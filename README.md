@@ -12,7 +12,7 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 
 ### 技術棧
 
-- **框架**：Spring Boot 3.3.5
+- **框架**：Spring Boot 3.5.16
 - **語言**：Java 21
 - **資料庫**：PostgreSQL
 - **ORM**：Spring Data JPA / Hibernate
@@ -26,7 +26,7 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 - 使用者註冊 / 登入（JWT 驗證）
 - Email 驗證（註冊後需驗證才能登入）
 - 忘記密碼 / 重設密碼
-- Rate Limiting（登入 5 次/分鐘、註冊 3 次/10 分鐘，防止暴力攻擊）
+- Rate Limiting（登入、改密碼 5 次/分鐘，註冊、寄信 3 次/10 分鐘，防止暴力攻擊）
 - 密碼強度驗證（至少 8 碼，須含英文字母與數字）
 - 單字書 CRUD（含重新命名與語言切換）
 - 單字庫（日文 N5 709 字、日文 N4 667 字、英文基礎 376 字、多益核心 1,250 字，每個字都有例句和中文翻譯；新用戶驗證 Email 後自動擁有 N5 和英文基礎）
@@ -121,7 +121,7 @@ app:
 | DELETE | `/api/words/batch` | 批次刪除單字 |
 | GET    | `/api/profile` | 取得個人資料（email、顯示名稱） |
 | PUT    | `/api/profile` | 更新顯示名稱 |
-| PUT    | `/api/profile/password` | 更改密碼 |
+| PUT    | `/api/profile/password` | 更改密碼，回傳新的 token，其他登入失效 |
 | PUT    | `/api/profile/daily-goal` | 設定每日新單字目標 |
 
 ---
@@ -134,7 +134,7 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 
 ### Tech Stack
 
-- **Framework**: Spring Boot 3.3.5
+- **Framework**: Spring Boot 3.5.16
 - **Language**: Java 21
 - **Database**: PostgreSQL
 - **ORM**: Spring Data JPA / Hibernate
@@ -148,7 +148,7 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 - User registration / login with JWT
 - Email verification (required before login)
 - Forgot password / password reset
-- Rate limiting (login: 5/min, register: 3/10min per IP)
+- Rate limiting per IP (login and password change: 5/min, registration and emails: 3/10min)
 - Password strength validation (min 8 chars, letters + numbers required)
 - Vocabulary book CRUD (rename & language switch)
 - Word library (709 Japanese N5, 667 Japanese N4, 376 basic English and 1,250 TOEIC words, each with an example sentence and its Chinese translation; new users get N5 and basic English after verifying their email)
@@ -243,12 +243,21 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 | GET    | `/api/stats/book/{bookId}` | Get statistics for one book |
 | GET    | `/api/profile` | Get the profile (email, display name) |
 | PUT    | `/api/profile` | Update the display name |
-| PUT    | `/api/profile/password` | Change the password |
+| PUT    | `/api/profile/password` | Change the password; returns a new token and signs out other sessions |
 | PUT    | `/api/profile/daily-goal` | Set the daily new-word goal |
 
 ---
 
 ## 更新日誌 / Changelog
+
+### v1.0.6 (2026-12-25)
+- 安全：登入、註冊、寄信的次數限制不再能用編碼過的網址繞過，改密碼也加上次數限制
+- 安全：改密碼或重設密碼後，其他地方的登入立即失效（更版後所有人需重新登入一次）
+- 安全：限制 JSON 大小、單字與例句長度，密碼最多 72 bytes
+- 安全：重設密碼連結在資料庫只存雜湊，改密碼後先前寄出的連結作廢
+- 安全：CSV 匯入失敗不再顯示資料庫訊息；格式錯誤的請求回 400／404／405，不再回 500
+- 安全：升級 Spring Boot 3.5.16，並更新 Tomcat、Jackson、PostgreSQL 驅動
+- 修正：單字本不到 4 個單字時，選擇題打不開
 
 ### v1.0.5 (2026-12-25)
 - 新增：單字庫加入日文 N4（667 字）與多益核心單字（1,250 字），可先預覽再加入
@@ -350,6 +359,15 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 - 初始版本：使用者驗證、單字書 CRUD、閃卡測驗、學習統計
 
 ---
+
+### v1.0.6 (2026-12-25)
+- Security: the login, registration and email limits can no longer be bypassed with an encoded URL; changing the password is now limited too
+- Security: changing or resetting the password signs out every other session immediately (everyone has to sign in once after this release)
+- Security: limits on JSON size and on word and example length; passwords can have at most 72 bytes
+- Security: password reset links are stored as hashes only, and changing the password cancels links sent earlier
+- Security: CSV import errors no longer show database messages; malformed requests return 400/404/405 instead of 500
+- Security: upgraded to Spring Boot 3.5.16, with newer Tomcat, Jackson and PostgreSQL driver
+- Fixed: the quiz did not open for word books with fewer than 4 words
 
 ### v1.0.5 (2026-12-25)
 - Add: Japanese N4 (667 words) and TOEIC core words (1,250 words) in the word library, with a preview before adding
