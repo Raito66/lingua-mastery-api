@@ -16,6 +16,7 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 - **語言**：Java 21
 - **資料庫**：PostgreSQL
 - **ORM**：Spring Data JPA / Hibernate
+- **資料表版本管理**：Flyway
 - **驗證**：JWT（JSON Web Token）
 - **Email**：Resend HTTP API
 - **建置工具**：Gradle
@@ -88,6 +89,12 @@ app:
 
 測試使用內嵌 PostgreSQL，不需另外準備資料庫或 Docker。
 
+#### 修改資料表
+
+啟動時 Flyway 會自動建立和更新資料表。要改資料表時，除了改 Entity，也要在 `src/main/resources/db/migration` 新增下一號的 SQL 檔（例如 `V2__add_word_note.sql`）；已經上線的檔案不要再改。兩邊不一致時 `MigrationTest` 會失敗。
+
+以前建立的本機資料庫，要先用 v1.0.9 啟動過一次，再更新到 v1.0.10 以後的版本，否則啟動時會出現 `missing column`。
+
 ### API 端點
 
 | 方法   | 路徑 | 說明 |
@@ -135,13 +142,12 @@ app:
 - 單字庫：日文 N5、N4，英文基礎、多益，共 3,002 字，都有例句和中文翻譯
 - 每日新單字目標、連續學習天數
 - 登入自動延長、登出其他裝置、忘記密碼
-- 後端升級到 Spring Boot 4
+- 後端升級到 Spring Boot 4，資料表改用 Flyway 管理
 
 **下一版**
-- 資料庫改用 Flyway 管理結構變更
+- 會中文的人學日文：漢字單字只考讀音，並專練和中文意思不同的字（例如「手紙」是信、「新聞」是報紙）
 
 **之後**
-- 會中文的人學日文：漢字單字只考讀音，並專練和中文意思不同的字（例如「手紙」是信、「新聞」是報紙）
 - 單字庫加入日文 N3～N1
 - 匯入 Anki 單字本（`.apkg`）
 - 分享自己的單字本
@@ -164,6 +170,7 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 - **Language**: Java 21
 - **Database**: PostgreSQL
 - **ORM**: Spring Data JPA / Hibernate
+- **Database migrations**: Flyway
 - **Auth**: JWT (JSON Web Token)
 - **Email**: Resend HTTP API
 - **Build**: Gradle
@@ -236,6 +243,12 @@ Server runs at `http://localhost:8080`
 
 Tests use an embedded PostgreSQL, so no database or Docker is needed.
 
+#### Changing tables
+
+Flyway creates and updates the tables at startup. To change a table, update the entity and add the next SQL file in `src/main/resources/db/migration` (for example `V2__add_word_note.sql`); never edit a file that has been released. `MigrationTest` fails if the two don't match.
+
+If you already have a local database, start v1.0.9 on it once before updating to v1.0.10 or later; otherwise startup fails with `missing column`.
+
 ### API Endpoints
 
 | Method | Path | Description |
@@ -283,13 +296,12 @@ The order may change. The API, Web and App projects share this roadmap.
 - Word library: Japanese N5 and N4, basic English and TOEIC, 3,002 words in total, all with example sentences and Chinese translations
 - Daily new-word goal and learning streak
 - Sign-in that extends itself, signing out other devices, password reset
-- Backend upgraded to Spring Boot 4
+- Backend upgraded to Spring Boot 4, with database changes managed by Flyway
 
 **Next release**
-- Manage database schema changes with Flyway
+- Japanese for Chinese readers: quiz only the reading of kanji words, plus practice for words whose meaning differs from Chinese (e.g. 手紙 means "letter", 新聞 means "newspaper")
 
 **Later**
-- Japanese for Chinese readers: quiz only the reading of kanji words, plus practice for words whose meaning differs from Chinese (e.g. 手紙 means "letter", 新聞 means "newspaper")
 - Japanese N3–N1 in the word library
 - Import Anki decks (`.apkg`)
 - Share your own word books
@@ -301,6 +313,9 @@ The order may change. The API, Web and App projects share this roadmap.
 ---
 
 ## 更新日誌 / Changelog
+
+### v1.0.10 (2026-12-26)
+- 改進：資料表改用 Flyway 管理，每次修改都有紀錄（`src/main/resources/db/migration`）。現有資料不受影響
 
 ### v1.0.9 (2026-12-26)
 - 安全：升級到 Spring Boot 4.2.1（Spring Framework 7、Spring Security 7、Hibernate 7、Jackson 3），並更新 JWT 套件
@@ -428,6 +443,9 @@ The order may change. The API, Web and App projects share this roadmap.
 - 初始版本：使用者驗證、單字書 CRUD、閃卡測驗、學習統計
 
 ---
+
+### v1.0.10 (2026-12-26)
+- Improve: database changes are now managed by Flyway, with every change recorded (`src/main/resources/db/migration`). Existing data is not affected
 
 ### v1.0.9 (2026-12-26)
 - Security: upgraded to Spring Boot 4.2.1 (Spring Framework 7, Spring Security 7, Hibernate 7, Jackson 3), with a newer JWT library

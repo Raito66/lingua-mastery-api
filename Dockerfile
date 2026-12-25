@@ -13,4 +13,4 @@ COPY --from=build /app/build/libs/lingua-mastery-api-0.0.1-SNAPSHOT.jar app.jar
 RUN adduser -D -H app
 USER app
 # 記憶體用完就結束，讓 Render 自動重啟，不要卡在半死不活的狀態
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=35", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=32", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]

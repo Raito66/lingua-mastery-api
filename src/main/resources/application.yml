@@ -6,13 +6,14 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate  # 資料表由 Flyway 建立和修改（db/migration），這裡只檢查有沒有和程式對上
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
     show-sql: false
     open-in-view: false  # 否則寄信、匯入 CSV 時整段都佔著資料庫連線
+  flyway:
+    baseline-on-migrate: true  # 正式站在使用 Flyway 前就有資料表，直接當成第 1 版，不重建
   jackson:
     factory:
       constraints:
