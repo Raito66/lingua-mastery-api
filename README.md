@@ -39,7 +39,7 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 - 每日新單字目標（每本每天 1～1000 個，預設 10 個，達標後可繼續背）
 - 每日學習 Streak（連續天數 + 今天背了幾個單字）
 - 選擇題測驗（四選一，Fisher-Yates 隨機選項）
-- 會員個人資料（顯示名稱編輯、密碼更改）
+- 會員個人資料（顯示名稱編輯、密碼更改，改密碼後其他裝置會登出）
 
 ### 本地啟動
 
@@ -124,6 +124,24 @@ app:
 | PUT    | `/api/profile/password` | 更改密碼，回傳新的 token，其他登入失效 |
 | PUT    | `/api/profile/daily-goal` | 設定每日新單字目標 |
 
+### 開發規劃
+
+順序可能調整，三個專案（API、Web、App）共用這份規劃。
+
+**下一版**
+- 登入維持 30 天，不用每天重新登入
+- App 改用正式簽章與套件名稱（需移除舊版重新安裝一次）
+- 資料庫改用 Flyway 管理結構變更
+
+**之後**
+- 單字庫加入日文 N3～N1
+- 匯入 Anki 單字本（`.apkg`）
+- 分享自己的單字本
+- 複習提醒通知
+- 離線也能複習
+- 成就徽章
+- iPhone 版 App
+
 ---
 
 ## English
@@ -161,7 +179,7 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 - Daily new-word goal (1–1000 per book per day, default 10; users can keep going after reaching it)
 - Daily learning streak (consecutive days + words learned today)
 - Multiple choice quiz (4 options, Fisher-Yates randomization)
-- Member profile (display name edit, password change)
+- Member profile (display name edit, password change that signs out other devices)
 
 ### Getting Started
 
@@ -245,6 +263,24 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 | PUT    | `/api/profile` | Update the display name |
 | PUT    | `/api/profile/password` | Change the password; returns a new token and signs out other sessions |
 | PUT    | `/api/profile/daily-goal` | Set the daily new-word goal |
+
+### Roadmap
+
+The order may change. The API, Web and App projects share this roadmap.
+
+**Next release**
+- Stay signed in for 30 days instead of signing in every day
+- Sign the App with a release key and use a proper package name (the old App must be removed once)
+- Manage database schema changes with Flyway
+
+**Later**
+- Japanese N3–N1 in the word library
+- Import Anki decks (`.apkg`)
+- Share your own word books
+- Review reminders
+- Offline reviews
+- Achievement badges
+- iPhone App
 
 ---
 
