@@ -17,6 +17,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +33,7 @@ public class StatsService {
     private final WordBookRepository wordBookRepository;
     private final WordRepository wordRepository;
     private final UserWordStatusRepository userWordStatusRepository;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public StatsResponse getStats(String email) {
@@ -55,7 +57,7 @@ public class StatsService {
                 .orElseThrow(() -> new UsernameNotFoundException("使用者不存在"));
 
         int todayCount = dailyRecordRepository
-                .findByUserIdAndDate(user.getId(), LocalDate.now())
+                .findByUserIdAndDate(user.getId(), LocalDate.now(clock))
                 .map(DailyRecord::getWordsStudied)
                 .orElse(0);
 
@@ -63,7 +65,7 @@ public class StatsService {
 
         int streak = 0;
         // 今天還沒練習時，從昨天開始算連續天數，避免昨天以前的紀錄被清零
-        LocalDate expected = todayCount > 0 ? LocalDate.now() : LocalDate.now().minusDays(1);
+        LocalDate expected = todayCount > 0 ? LocalDate.now(clock) : LocalDate.now(clock).minusDays(1);
         for (DailyRecord record : records) {
             if (record.getDate().equals(expected)) {
                 streak++;
@@ -117,6 +119,6 @@ public class StatsService {
     /** StudyService / ReviewService 呼叫，記錄今日學習（原子性 upsert，並發安全） */
     @Transactional
     public void recordDailyActivity(User user) {
-        dailyRecordRepository.upsertDailyRecord(user.getId(), LocalDate.now());
+        dailyRecordRepository.upsertDailyRecord(user.getId(), LocalDate.now(clock));
     }
 }

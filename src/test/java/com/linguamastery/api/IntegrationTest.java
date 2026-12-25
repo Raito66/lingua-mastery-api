@@ -9,10 +9,12 @@ import com.linguamastery.api.repository.WordBookRepository;
 import com.linguamastery.api.repository.WordRepository;
 import com.linguamastery.api.service.EmailService;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,6 +29,7 @@ import java.util.UUID;
         "app.mail.from=test@example.test"
 })
 @AutoConfigureMockMvc
+@Import(TestClock.Config.class)
 abstract class IntegrationTest {
 
     private static final EmbeddedPostgres POSTGRES = startPostgres();
@@ -54,8 +57,15 @@ abstract class IntegrationTest {
     protected WordBookRepository wordBookRepository;
     @Autowired
     protected WordRepository wordRepository;
+    @Autowired
+    protected TestClock clock;
     @MockBean
     protected EmailService emailService;
+
+    @BeforeEach
+    void resetClock() {
+        clock.reset();
+    }
 
     protected User createUser(boolean emailVerified) {
         User user = new User();

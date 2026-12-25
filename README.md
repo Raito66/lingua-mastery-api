@@ -104,6 +104,8 @@ app:
 | GET    | `/api/review/{bookId}` | 取得本次 SRS 複習單字 |
 | POST   | `/api/review/result` | 提交 SRS 複習結果（更新排程） |
 | POST   | `/api/books/{bookId}/words/import` | CSV 批次匯入單字 |
+| GET    | `/api/books/builtin` | 內建單字本清單 |
+| POST   | `/api/books/builtin/{key}` | 加入內建單字本 |
 | DELETE | `/api/words/batch` | 批次刪除單字 |
 | GET    | `/api/profile` | 取得個人資料（email、顯示名稱） |
 | PUT    | `/api/profile` | 更新顯示名稱 |
@@ -187,6 +189,18 @@ Server runs at `http://localhost:8080`
 
 ## 更新日誌 / Changelog
 
+### v1.0.4 (2026-12-25)
+- 新增：內建單字本 — 日文 N5（709 字）與英文基礎（376 字），新用戶驗證 Email 後自動擁有，既有用戶可自行加入（資料來源見 `src/main/resources/builtin/SOURCES.md`）
+- 新增：單字養成 — 單字與複習 API 回傳生物狀態（圖案、階段、是否餓了），提交複習結果時回傳餵食前後的變化
+- 修正：以台灣時間換日，早上 8 點前練習不再算成前一天
+- 修正：登入過期改回 401，App 會導回登入頁，不再顯示空的單字本
+- 修正：閃卡與複習單字未回傳熟練度
+- 修正：匯入 CSV 時，等級與單字本語言不符的行不匯入並說明原因
+- 修正：練習過的單字、含有這些單字的單字本無法刪除（刪除時一併清掉練習紀錄、複習排程與熟練度）
+- 安全：忘記密碼、重寄驗證信在寄信失敗時回應一致，避免洩漏 Email 是否已註冊
+- 修正：查看他人單字本統計改回 403、不存在改回 400（原本皆為 500）
+- 測試：新增整合測試（內嵌 PostgreSQL，`./gradlew test` 不需 Docker）
+
 ### v1.0.3 (2026-05-27)
 - 新增：每本書獨立統計 API（`GET /api/stats/book/{bookId}`）— 回傳練習次數、準確率、熟練度分布
 
@@ -266,6 +280,18 @@ Server runs at `http://localhost:8080`
 - 初始版本：使用者驗證、單字書 CRUD、閃卡測驗、學習統計
 
 ---
+
+### v1.0.4 (2026-12-25)
+- Add: built-in word books — Japanese N5 (709 words) and basic English (376 words); new users get both after verifying their email, existing users can add them (sources: `src/main/resources/builtin/SOURCES.md`)
+- Add: word creatures — word and review APIs return creature state (emoji, stage, hungry); submitting a review returns the state before and after feeding
+- Fixed: days now change at midnight Taiwan time, so practising before 8 a.m. no longer counts towards the previous day
+- Fixed: an expired login now returns 401, so the app goes to the login page instead of showing no word books
+- Fixed: study and review words did not include proficiency
+- Fixed: CSV rows whose level does not match the book language are rejected with a reason
+- Fixed: words that had been practised, and word books containing them, could not be deleted (study logs, review schedules and proficiency are now removed with them)
+- Security: forgot-password and resend-verification return the same response when mail delivery fails, so they no longer reveal whether an email is registered
+- Fixed: book stats return 403 for another user's book and 400 for a missing book (both were 500)
+- Tests: added integration tests using embedded PostgreSQL (`./gradlew test`, no Docker required)
 
 ### v1.0.3 (2026-05-27)
 - Add: Per-book statistics API (`GET /api/stats/book/{bookId}`) — returns study count, accuracy, proficiency distribution

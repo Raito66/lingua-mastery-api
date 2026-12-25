@@ -27,6 +27,10 @@ public class WordBook {
     @Column(nullable = false)
     private Language language;
 
+    /** 內建單字本的代號；使用者自建的為 null */
+    @Column(name = "builtin_key")
+    private String builtinKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

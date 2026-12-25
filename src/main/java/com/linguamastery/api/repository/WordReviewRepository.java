@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface WordReviewRepository extends JpaRepository<WordReview, Long> {
 
@@ -22,6 +23,10 @@ public interface WordReviewRepository extends JpaRepository<WordReview, Long> {
             @Param("bookId") Long bookId,
             @Param("today") LocalDate today,
             Pageable pageable);
+
+    /** 某單字本中已到複習日的單字 id */
+    @Query("SELECT wr.word.id FROM WordReview wr WHERE wr.user.id = :userId AND wr.word.book.id = :bookId AND wr.nextReviewAt <= :today")
+    Set<Long> findDueWordIds(@Param("userId") Long userId, @Param("bookId") Long bookId, @Param("today") LocalDate today);
 
     /** 統計每本單字書今日到期數，回傳 [bookId, count] 陣列 */
     @Query("SELECT wr.word.book.id, COUNT(wr) FROM WordReview wr WHERE wr.user.id = :userId AND wr.nextReviewAt <= :today GROUP BY wr.word.book.id")

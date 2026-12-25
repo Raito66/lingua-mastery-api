@@ -29,17 +29,18 @@ public class ProficiencyService {
     @Autowired
     private ProficiencyService self;
 
-    public void updateStatus(User user, Word word, boolean correct) {
+    /** 回傳更新後的熟練度等級 */
+    public int updateStatus(User user, Word word, boolean correct) {
         try {
-            self.doUpdate(user, word, correct);
+            return self.doUpdate(user, word, correct);
         } catch (DataIntegrityViolationException e) {
             // 並發 INSERT 衝突：舊 transaction 已結束，REQUIRES_NEW 開新 transaction 重試
-            self.doUpdate(user, word, correct);
+            return self.doUpdate(user, word, correct);
         }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void doUpdate(User user, Word word, boolean correct) {
+    public int doUpdate(User user, Word word, boolean correct) {
         UserWordStatus status = statusRepository
                 .findByUserIdAndWordId(user.getId(), word.getId())
                 .orElseGet(() -> {
@@ -83,6 +84,6 @@ public class ProficiencyService {
             }
         }
 
-        statusRepository.save(status);
+        return statusRepository.save(status).getLevel();
     }
 }

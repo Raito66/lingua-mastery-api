@@ -33,7 +33,7 @@ public class WordBookService {
         User user = getUser(email);
         return wordBookRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
                 .stream()
-                .map(book -> toResponse(book, wordRepository.countByBookId(book.getId())))
+                .map(book -> WordBookResponse.from(book, wordRepository.countByBookId(book.getId())))
                 .toList();
     }
 
@@ -47,7 +47,7 @@ public class WordBookService {
         book.setLanguage(request.getLanguage());
         wordBookRepository.save(book);
 
-        return toResponse(book, 0);
+        return WordBookResponse.from(book, 0);
     }
 
     @Transactional
@@ -62,7 +62,7 @@ public class WordBookService {
         book.setName(request.getName());
         book.setLanguage(request.getLanguage());
 
-        return toResponse(book, wordRepository.countByBookId(book.getId()));
+        return WordBookResponse.from(book, wordRepository.countByBookId(book.getId()));
     }
 
     @Transactional
@@ -85,15 +85,5 @@ public class WordBookService {
     private User getUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("使用者不存在"));
-    }
-
-    private WordBookResponse toResponse(WordBook book, long wordCount) {
-        WordBookResponse response = new WordBookResponse();
-        response.setId(book.getId());
-        response.setName(book.getName());
-        response.setLanguage(book.getLanguage());
-        response.setWordCount(wordCount);
-        response.setCreatedAt(book.getCreatedAt());
-        return response;
     }
 }

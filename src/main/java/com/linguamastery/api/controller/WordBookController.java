@@ -1,7 +1,9 @@
 package com.linguamastery.api.controller;
 
+import com.linguamastery.api.dto.BuiltinBookResponse;
 import com.linguamastery.api.dto.WordBookRequest;
 import com.linguamastery.api.dto.WordBookResponse;
+import com.linguamastery.api.service.BuiltinBookService;
 import com.linguamastery.api.service.WordBookService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ import java.util.List;
 public class WordBookController {
 
     private final WordBookService wordBookService;
+    private final BuiltinBookService builtinBookService;
 
     @GetMapping
     public ResponseEntity<List<WordBookResponse>> getBooks(@AuthenticationPrincipal UserDetails userDetails) {
@@ -29,6 +32,20 @@ public class WordBookController {
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody WordBookRequest request) {
         return ResponseEntity.ok(wordBookService.createBook(userDetails.getUsername(), request));
+    }
+
+    /** 內建單字本清單 */
+    @GetMapping("/builtin")
+    public ResponseEntity<List<BuiltinBookResponse>> getBuiltinBooks(@AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(builtinBookService.list(userDetails.getUsername()));
+    }
+
+    /** 把內建單字本加入自己的帳號 */
+    @PostMapping("/builtin/{key}")
+    public ResponseEntity<WordBookResponse> addBuiltinBook(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String key) {
+        return ResponseEntity.ok(builtinBookService.add(userDetails.getUsername(), key));
     }
 
     @PutMapping("/{id}")

@@ -27,6 +27,7 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationManager authenticationManager;
     private final EmailService emailService;
+    private final BuiltinBookService builtinBookService;
 
     @Transactional
     public MessageResponse register(RegisterRequest request) {
@@ -78,6 +79,12 @@ public class AuthService {
         user.setVerificationToken(null);
         user.setVerificationTokenExpiry(null);
         userRepository.save(user);
+
+        try {
+            builtinBookService.addAll(user.getEmail());
+        } catch (RuntimeException e) {
+            log.error("內建單字本加入失敗", e); // 帳號已驗證成功，之後仍可手動加入
+        }
 
         return new MessageResponse("Email 驗證成功！請登入");
     }

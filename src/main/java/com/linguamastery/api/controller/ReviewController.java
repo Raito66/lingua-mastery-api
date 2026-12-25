@@ -2,6 +2,7 @@ package com.linguamastery.api.controller;
 
 import com.linguamastery.api.dto.BookReviewStats;
 import com.linguamastery.api.dto.ReviewResultRequest;
+import com.linguamastery.api.dto.ReviewResultResponse;
 import com.linguamastery.api.dto.WordResponse;
 import com.linguamastery.api.service.ReviewService;
 import jakarta.validation.Valid;
@@ -35,13 +36,12 @@ public class ReviewController {
         return ResponseEntity.ok(reviewService.getReviewWords(userDetails.getUsername(), bookId));
     }
 
-    /** 提交複習結果，依 SM-2 更新下次複習排程 */
+    /** 提交複習結果，依 SM-2 更新下次複習排程，回傳餵食前後的生物 */
     @PostMapping("/result")
-    public ResponseEntity<Void> submitReview(
+    public ResponseEntity<ReviewResultResponse> submitReview(
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody ReviewResultRequest request) {
-        reviewService.submitReview(
-                userDetails.getUsername(), request.getWordId(), request.getCorrect());
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(reviewService.submitReview(
+                userDetails.getUsername(), request.getWordId(), request.getCorrect()));
     }
 }

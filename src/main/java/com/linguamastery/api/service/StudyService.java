@@ -29,6 +29,7 @@ public class StudyService {
     private final StudyLogRepository studyLogRepository;
     private final StatsService statsService;
     private final ProficiencyService proficiencyService;
+    private final WordResponseMapper wordResponseMapper;
 
     @Transactional(readOnly = true)
     public List<WordResponse> getStudyWords(String email, Long bookId) {
@@ -40,10 +41,8 @@ public class StudyService {
             throw new SecurityException("無權限操作此資源");
         }
 
-        return wordRepository.findRandomWordsByBookId(bookId, STUDY_BATCH_SIZE)
-                .stream()
-                .map(this::toWordResponse)
-                .toList();
+        return wordResponseMapper.toResponses(user.getId(), bookId,
+                wordRepository.findRandomWordsByBookId(bookId, STUDY_BATCH_SIZE));
     }
 
     @Transactional
@@ -69,18 +68,5 @@ public class StudyService {
     private User getUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("使用者不存在"));
-    }
-
-    private WordResponse toWordResponse(Word word) {
-        WordResponse response = new WordResponse();
-        response.setId(word.getId());
-        response.setWord(word.getWord());
-        response.setReading(word.getReading());
-        response.setTranslation(word.getTranslation());
-        response.setExample(word.getExample());
-        response.setLevel(word.getLevel());
-        response.setLanguage(word.getLanguage());
-        response.setCreatedAt(word.getCreatedAt());
-        return response;
     }
 }

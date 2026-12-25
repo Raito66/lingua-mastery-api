@@ -7,7 +7,6 @@ import com.linguamastery.api.model.User;
 import com.linguamastery.api.model.Word;
 import com.linguamastery.api.model.WordBook;
 import com.linguamastery.api.model.WordLevel;
-import com.linguamastery.api.model.UserWordStatus;
 import com.linguamastery.api.repository.StudyLogRepository;
 import com.linguamastery.api.repository.UserRepository;
 import com.linguamastery.api.repository.UserWordStatusRepository;
@@ -31,8 +30,6 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +41,7 @@ public class WordService {
     private final UserWordStatusRepository statusRepository;
     private final StudyLogRepository studyLogRepository;
     private final WordReviewRepository wordReviewRepository;
+    private final WordResponseMapper wordResponseMapper;
 
     @Transactional(readOnly = true)
     public List<WordResponse> getWords(String email, Long bookId) {
@@ -54,16 +52,7 @@ public class WordService {
             throw new SecurityException("無權限操作此資源");
         }
 
-        // 批次取得熟練度，避免 N+1
-        Map<Long, Integer> levelMap = statusRepository
-                .findByUserIdAndBookId(user.getId(), bookId)
-                .stream()
-                .collect(Collectors.toMap(s -> s.getWord().getId(), UserWordStatus::getLevel));
-
-        return wordRepository.findByBookIdOrderByCreatedAtDesc(bookId)
-                .stream()
-                .map(word -> toResponse(word, levelMap.getOrDefault(word.getId(), 0)))
-                .toList();
+        return wordResponseMapper.toResponses(user.getId(), bookId, wordRepository.findByBookIdOrderByCreatedAtDesc(bookId));
     }
 
     @Transactional
@@ -78,7 +67,7 @@ public class WordService {
         word.setBook(book);
         applyRequest(word, request);
 
-        return toResponse(wordRepository.save(word), 0);
+        return WordResponse.from(wordRepository.save(word), 0, false);
     }
 
     @Transactional
@@ -89,10 +78,7 @@ public class WordService {
         validateOwnership(email, word);
         applyRequest(word, request);
 
-        User user = getUser(email);
-        int level = statusRepository.findByUserIdAndWordId(user.getId(), wordId)
-                .map(UserWordStatus::getLevel).orElse(0);
-        return toResponse(wordRepository.save(word), level);
+        return wordResponseMapper.toResponse(getUser(email).getId(), wordRepository.save(word));
     }
 
     private static final int MAX_IMPORT_ROWS = 500;
@@ -272,19 +258,5 @@ public class WordService {
     private User getUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("使用者不存在"));
-    }
-
-    private WordResponse toResponse(Word word, int proficiencyLevel) {
-        WordResponse response = new WordResponse();
-        response.setId(word.getId());
-        response.setWord(word.getWord());
-        response.setReading(word.getReading());
-        response.setTranslation(word.getTranslation());
-        response.setExample(word.getExample());
-        response.setLevel(word.getLevel());
-        response.setLanguage(word.getLanguage());
-        response.setCreatedAt(word.getCreatedAt());
-        response.setProficiencyLevel(proficiencyLevel);
-        return response;
     }
 }
