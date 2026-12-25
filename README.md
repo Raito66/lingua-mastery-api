@@ -29,11 +29,13 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 - Rate Limiting（登入 5 次/分鐘、註冊 3 次/10 分鐘，防止暴力攻擊）
 - 密碼強度驗證（至少 8 碼，須含英文字母與數字）
 - 單字書 CRUD（含重新命名與語言切換）
+- 內建單字本（日文 N5 709 字、英文基礎 376 字，新用戶驗證 Email 後自動擁有）
 - 單字 CRUD
 - CSV 批次匯入單字（含重複檢查、部分成功、UTF-8 / Shift-JIS 編碼自動偵測、500 筆上限）
 - 單字批次刪除
 - 閃卡測驗與學習統計（全局 + 每本書獨立統計）
 - 間隔重複複習系統（SRS / SM-2 演算法）
+- 單字養成（每個單字是一隻生物，複習就是餵食，熟練度決定孵化與進化）
 - 每日學習 Streak（連續天數 + 今日練習數）
 - 選擇題測驗（四選一，Fisher-Yates 隨機選項）
 - 會員個人資料（顯示名稱編輯、密碼更改）
@@ -42,7 +44,7 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 
 #### 前置條件
 
-- Java 21+
+- JDK 21
 - PostgreSQL（建立資料庫 `lingua_mastery`）
 - IntelliJ IDEA（建議）
 
@@ -71,10 +73,18 @@ app:
 #### 啟動
 
 ```bash
-./gradlew bootRun
+./gradlew bootRun --args='--spring.profiles.active=local'
 ```
 
 伺服器預設運行於 `http://localhost:8080`
+
+#### 測試
+
+```bash
+./gradlew test
+```
+
+測試使用內嵌 PostgreSQL，不需另外準備資料庫或 Docker。
 
 ### API 端點
 
@@ -90,8 +100,8 @@ app:
 | POST   | `/api/books` | 建立單字書 |
 | PUT    | `/api/books/{id}` | 更新單字書名稱 / 語言 |
 | DELETE | `/api/books/{id}` | 刪除單字書 |
-| GET    | `/api/words/{bookId}` | 取得單字列表 |
-| POST   | `/api/words/{bookId}` | 新增單字 |
+| GET    | `/api/books/{bookId}/words` | 取得單字列表 |
+| POST   | `/api/books/{bookId}/words` | 新增單字 |
 | PUT    | `/api/words/{wordId}` | 更新單字 |
 | DELETE | `/api/words/{wordId}` | 刪除單字 |
 | GET    | `/api/study/{bookId}` | 取得本次閃卡題目 |
@@ -138,11 +148,13 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 - Rate limiting (login: 5/min, register: 3/10min per IP)
 - Password strength validation (min 8 chars, letters + numbers required)
 - Vocabulary book CRUD (rename & language switch)
+- Built-in word books (709 Japanese N5 words, 376 basic English words; new users get both after verifying their email)
 - Word CRUD
 - CSV batch import (duplicate check, partial success, UTF-8 / Shift-JIS auto-detection, 500 row limit)
 - Batch word deletion
 - Flashcard study and learning statistics (global + per-book)
 - Spaced Repetition System (SRS / SM-2 algorithm)
+- Word creatures (each word is a creature; reviewing feeds it, and proficiency makes it hatch and evolve)
 - Daily learning streak (consecutive days + today's count)
 - Multiple choice quiz (4 options, Fisher-Yates randomization)
 - Member profile (display name edit, password change)
@@ -151,7 +163,7 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 
 #### Prerequisites
 
-- Java 21+
+- JDK 21
 - PostgreSQL (create database `lingua_mastery`)
 - IntelliJ IDEA (recommended)
 
@@ -180,10 +192,53 @@ app:
 #### Run
 
 ```bash
-./gradlew bootRun
+./gradlew bootRun --args='--spring.profiles.active=local'
 ```
 
 Server runs at `http://localhost:8080`
+
+#### Tests
+
+```bash
+./gradlew test
+```
+
+Tests use an embedded PostgreSQL, so no database or Docker is needed.
+
+### API Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST   | `/api/auth/register` | Register |
+| POST   | `/api/auth/login` | Log in |
+| GET    | `/api/auth/verify` | Verify email |
+| POST   | `/api/auth/resend-verification` | Resend the verification email |
+| POST   | `/api/auth/forgot-password` | Request a password reset |
+| POST   | `/api/auth/reset-password` | Reset the password |
+| GET    | `/api/books` | List word books |
+| POST   | `/api/books` | Create a word book |
+| PUT    | `/api/books/{id}` | Update a book's name / language |
+| DELETE | `/api/books/{id}` | Delete a word book |
+| GET    | `/api/books/builtin` | List built-in word books |
+| POST   | `/api/books/builtin/{key}` | Add a built-in word book |
+| GET    | `/api/books/{bookId}/words` | List words |
+| POST   | `/api/books/{bookId}/words` | Add a word |
+| POST   | `/api/books/{bookId}/words/import` | Import words from CSV |
+| PUT    | `/api/words/{wordId}` | Update a word |
+| DELETE | `/api/words/{wordId}` | Delete a word |
+| DELETE | `/api/words/batch` | Delete several words |
+| GET    | `/api/study/{bookId}` | Get flashcards for a session |
+| POST   | `/api/study/result` | Submit flashcard results |
+| GET    | `/api/quiz/{bookId}` | Get multiple choice questions |
+| GET    | `/api/review/stats` | Get the number of reviews due today per book |
+| GET    | `/api/review/{bookId}` | Get words for an SRS review |
+| POST   | `/api/review/result` | Submit SRS results (updates the schedule) |
+| GET    | `/api/stats` | Get learning statistics |
+| GET    | `/api/stats/streak` | Get the streak and today's count |
+| GET    | `/api/stats/book/{bookId}` | Get statistics for one book |
+| GET    | `/api/profile` | Get the profile (email, display name) |
+| PUT    | `/api/profile` | Update the display name |
+| PUT    | `/api/profile/password` | Change the password |
 
 ---
 
