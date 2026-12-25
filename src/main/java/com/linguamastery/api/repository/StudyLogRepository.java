@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
 
     @Query("SELECT COUNT(sl) FROM StudyLog sl WHERE sl.user.id = :userId")
@@ -23,4 +25,8 @@ public interface StudyLogRepository extends JpaRepository<StudyLog, Long> {
     @Modifying
     @Query("DELETE FROM StudyLog sl WHERE sl.word.book.id = :bookId")
     void deleteByBookId(@Param("bookId") Long bookId);
+
+    @Modifying
+    @Query("DELETE FROM StudyLog sl WHERE sl.word.id IN :wordIds")
+    void deleteByWordIds(@Param("wordIds") List<Long> wordIds);
 }

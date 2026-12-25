@@ -8,10 +8,12 @@ import com.linguamastery.api.model.Word;
 import com.linguamastery.api.model.WordBook;
 import com.linguamastery.api.model.WordLevel;
 import com.linguamastery.api.model.UserWordStatus;
+import com.linguamastery.api.repository.StudyLogRepository;
 import com.linguamastery.api.repository.UserRepository;
 import com.linguamastery.api.repository.UserWordStatusRepository;
 import com.linguamastery.api.repository.WordBookRepository;
 import com.linguamastery.api.repository.WordRepository;
+import com.linguamastery.api.repository.WordReviewRepository;
 import com.opencsv.CSVReaderBuilder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -40,6 +42,8 @@ public class WordService {
     private final WordBookRepository wordBookRepository;
     private final UserRepository userRepository;
     private final UserWordStatusRepository statusRepository;
+    private final StudyLogRepository studyLogRepository;
+    private final WordReviewRepository wordReviewRepository;
 
     @Transactional(readOnly = true)
     public List<WordResponse> getWords(String email, Long bookId) {
@@ -205,6 +209,7 @@ public class WordService {
                 .orElseThrow(() -> new IllegalArgumentException("單字不存在"));
 
         validateOwnership(email, word);
+        deleteHistory(List.of(wordId));
         wordRepository.delete(word);
     }
 
@@ -223,7 +228,15 @@ public class WordService {
                 throw new SecurityException("無權限操作此資源");
             }
         });
+        deleteHistory(words.stream().map(Word::getId).toList());
         wordRepository.deleteAll(words);
+    }
+
+    /** 練習紀錄、複習排程、熟練度都有外鍵指向 words，必須先刪 */
+    private void deleteHistory(List<Long> wordIds) {
+        studyLogRepository.deleteByWordIds(wordIds);
+        wordReviewRepository.deleteByWordIds(wordIds);
+        statusRepository.deleteByWordIds(wordIds);
     }
 
     private void applyRequest(Word word, WordRequest request) {

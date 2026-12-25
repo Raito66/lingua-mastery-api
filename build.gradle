@@ -36,6 +36,10 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
+    // 測試用內嵌 PostgreSQL（不需 Docker）
+    testImplementation 'io.zonky.test:embedded-postgres:2.0.7'
+    testImplementation enforcedPlatform('io.zonky.test.postgres:embedded-postgres-binaries-bom:17.12.0')
+
     // Resend（HTTP API 寄信，取代 SMTP）
     implementation 'com.resend:resend-java:3.1.0'
 

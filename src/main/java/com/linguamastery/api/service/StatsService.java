@@ -13,11 +13,9 @@ import com.linguamastery.api.repository.UserWordStatusRepository;
 import com.linguamastery.api.repository.WordBookRepository;
 import com.linguamastery.api.repository.WordRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -84,9 +82,9 @@ public class StatsService {
                 .orElseThrow(() -> new UsernameNotFoundException("使用者不存在"));
 
         WordBook book = wordBookRepository.findById(bookId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "單字本不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("單字本不存在"));
         if (!book.getUser().getId().equals(user.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "無權限存取此單字本");
+            throw new SecurityException("無權限操作此資源");
         }
 
         long totalWords = wordRepository.countByBookId(bookId);

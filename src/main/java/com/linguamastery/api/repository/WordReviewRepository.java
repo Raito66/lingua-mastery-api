@@ -30,4 +30,8 @@ public interface WordReviewRepository extends JpaRepository<WordReview, Long> {
     @Modifying
     @Query("DELETE FROM WordReview wr WHERE wr.word.book.id = :bookId")
     void deleteByBookId(@Param("bookId") Long bookId);
+
+    @Modifying
+    @Query("DELETE FROM WordReview wr WHERE wr.word.id IN :wordIds")
+    void deleteByWordIds(@Param("wordIds") List<Long> wordIds);
 }

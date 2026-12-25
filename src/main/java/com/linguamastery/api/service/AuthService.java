@@ -5,6 +5,8 @@ import com.linguamastery.api.model.User;
 import com.linguamastery.api.repository.UserRepository;
 import com.linguamastery.api.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,6 +19,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -86,7 +90,7 @@ public class AuthService {
                     user.setVerificationToken(token);
                     user.setVerificationTokenExpiry(LocalDateTime.now().plusHours(24));
                     userRepository.save(user);
-                    emailService.sendVerificationEmail(user.getEmail(), token);
+                    sendHidingFailure(() -> emailService.sendVerificationEmail(user.getEmail(), token));
                 });
         // 無論 Email 是否存在或已驗證，都回相同訊息（避免帳號列舉攻擊）
         return new MessageResponse("驗證信已重新寄出，請查收信箱");
@@ -98,7 +102,7 @@ public class AuthService {
             user.setResetToken(token);
             user.setResetTokenExpiry(LocalDateTime.now().plusMinutes(15));
             userRepository.save(user);
-            emailService.sendPasswordResetEmail(user.getEmail(), token);
+            sendHidingFailure(() -> emailService.sendPasswordResetEmail(user.getEmail(), token));
         });
         // 無論 Email 是否存在，都回相同訊息（避免帳號列舉攻擊）
         return new MessageResponse("若此 Email 已註冊，重設密碼連結將寄出");
@@ -118,5 +122,14 @@ public class AuthService {
         userRepository.save(user);
 
         return new MessageResponse("密碼重設成功，請重新登入");
+    }
+
+    /** 寄信失敗只記 log：若回傳錯誤，等於告訴對方這個 Email 有註冊 */
+    private void sendHidingFailure(Runnable send) {
+        try {
+            send.run();
+        } catch (RuntimeException e) {
+            log.error("郵件發送失敗", e);
+        }
     }
 }
