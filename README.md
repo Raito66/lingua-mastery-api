@@ -129,8 +129,6 @@ app:
 順序可能調整，三個專案（API、Web、App）共用這份規劃。
 
 **下一版**
-- 登入維持 30 天，不用每天重新登入
-- App 改用正式簽章與套件名稱（需移除舊版重新安裝一次）
 - 資料庫改用 Flyway 管理結構變更
 
 **之後**
@@ -269,8 +267,6 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 The order may change. The API, Web and App projects share this roadmap.
 
 **Next release**
-- Stay signed in for 30 days instead of signing in every day
-- Sign the App with a release key and use a proper package name (the old App must be removed once)
 - Manage database schema changes with Flyway
 
 **Later**
@@ -285,6 +281,9 @@ The order may change. The API, Web and App projects share this roadmap.
 ---
 
 ## 更新日誌 / Changelog
+
+### v1.0.7 (2026-12-25)
+- 改善：登入維持 30 天，不用每天重新登入
 
 ### v1.0.6 (2026-12-25)
 - 安全：登入、註冊、寄信的次數限制不再能用編碼過的網址繞過，改密碼也加上次數限制
@@ -395,6 +394,9 @@ The order may change. The API, Web and App projects share this roadmap.
 - 初始版本：使用者驗證、單字書 CRUD、閃卡測驗、學習統計
 
 ---
+
+### v1.0.7 (2026-12-25)
+- Improved: stay signed in for 30 days instead of signing in every day
 
 ### v1.0.6 (2026-12-25)
 - Security: the login, registration and email limits can no longer be bypassed with an encoded URL; changing the password is now limited too

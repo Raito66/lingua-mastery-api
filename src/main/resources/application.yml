@@ -22,7 +22,7 @@ server:
 
 jwt:
   secret: ${JWT_SECRET}
-  expiration-ms: 86400000
+  expiration-ms: 2592000000  # 30 天
 
 resend:
   api-key: ${RESEND_API_KEY}
