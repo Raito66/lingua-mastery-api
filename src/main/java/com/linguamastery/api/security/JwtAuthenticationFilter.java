@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -20,6 +19,9 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** 登入用到一半會換發新 token，前端收到就存起來 */
+    public static final String NEW_TOKEN_HEADER = "X-New-Token";
+
     private final JwtTokenProvider tokenProvider;
     private final CustomUserDetailsService userDetailsService;
 
@@ -31,14 +33,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (StringUtils.hasText(token) && tokenProvider.validateToken(token)) {
             try {
-                UserDetails userDetails = userDetailsService.loadUserByUsername(tokenProvider.getEmailFromToken(token));
+                LoginUser userDetails = userDetailsService.loadUserByUsername(tokenProvider.getEmailFromToken(token));
 
-                if (tokenProvider.isIssuedForPassword(token, userDetails.getPassword())) {
+                if (tokenProvider.matchesLoginStamp(token, userDetails.getLoginStamp())) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);
+
+                    if (tokenProvider.needsRenewal(token)) {
+                        response.setHeader(NEW_TOKEN_HEADER,
+                                tokenProvider.generateToken(userDetails.getUsername(), userDetails.getLoginStamp()));
+                    }
                 }
             } catch (UsernameNotFoundException e) {
                 // 帳號已不存在，視為未登入，由後續流程回 401

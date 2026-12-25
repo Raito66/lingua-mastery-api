@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "word_books")
+@Table(name = "word_books", indexes = @Index(name = "idx_word_books_user", columnList = "user_id"))
 @Data
 @NoArgsConstructor
 public class WordBook {

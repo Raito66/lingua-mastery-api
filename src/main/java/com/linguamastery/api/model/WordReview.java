@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "word_reviews",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "word_id"}))
+        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "word_id"}),
+        indexes = @Index(name = "idx_word_reviews_word", columnList = "word_id"))
 @Data
 @NoArgsConstructor
 public class WordReview {

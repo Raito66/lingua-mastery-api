@@ -44,7 +44,7 @@ public class StudyService {
 
     @Transactional
     public void recordResult(String email, StudyResultRequest request) {
-        User user = getUser(email);
+        User user = lockUser(email);
         Word word = wordRepository.findById(request.getWordId())
                 .orElseThrow(() -> new IllegalArgumentException("單字不存在"));
 
@@ -54,6 +54,12 @@ public class StudyService {
 
         statsService.recordAnswer(user, word, request.getCorrect());
         proficiencyService.updateStatus(user, word, request.getCorrect());
+    }
+
+    /** 鎖住使用者：同一個人同時送出的作答要排隊，否則會重複新增複習排程 */
+    private User lockUser(String email) {
+        return userRepository.findWithLockByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("使用者不存在"));
     }
 
     private User getUser(String email) {

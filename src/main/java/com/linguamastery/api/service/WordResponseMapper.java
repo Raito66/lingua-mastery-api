@@ -27,8 +27,8 @@ public class WordResponseMapper {
 
     /** 同一本單字本的多個單字，狀態一次查完避免 N+1 */
     public List<WordResponse> toResponses(Long userId, Long bookId, List<Word> words) {
-        Map<Long, Integer> levels = statusRepository.findByUserIdAndBookId(userId, bookId).stream()
-                .collect(Collectors.toMap(s -> s.getWord().getId(), UserWordStatus::getLevel));
+        Map<Long, Integer> levels = statusRepository.findLevelsByUserIdAndBookId(userId, bookId).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (Integer) row[1]));
         Set<Long> dueWordIds = reviewRepository.findDueWordIds(userId, bookId, LocalDate.now(clock));
 
         return words.stream()

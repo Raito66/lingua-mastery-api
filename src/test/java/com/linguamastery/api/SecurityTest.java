@@ -13,19 +13,30 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -38,6 +49,8 @@ class SecurityTest extends IntegrationTest {
     private JwtTokenProvider tokenProvider;
     @Autowired
     private PasswordEncoder passwordEncoder;
+    @Autowired
+    private TransactionTemplate transaction;
 
     @Test
     @DisplayName("登入次數限制：網址改用編碼寫法也算在同一個限制內")
@@ -50,6 +63,36 @@ class SecurityTest extends IntegrationTest {
         }
 
         json(post(URI.create("/api/auth/%6Cogin")), ip, "{}").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    @DisplayName("登入次數限制：在正式站以 Cloudflare 提供的 IP 計算，不同人不共用上限，也不能改標頭繞過")
+    void rateLimitUsesCloudflareIp() throws Exception {
+        String attacker = UUID.randomUUID().toString();
+        String proxy = UUID.randomUUID().toString(); // 所有人經過同一台代理，X-Forwarded-For 最後一個都相同
+
+        for (int i = 0; i < 5; i++) {
+            loginFrom(attacker, "10.0.0." + i + ", " + proxy).andExpect(status().isBadRequest());
+        }
+
+        loginFrom(attacker, "10.0.0.99, " + proxy).andExpect(status().isTooManyRequests());
+        loginFrom(attacker, UUID.randomUUID().toString()).andExpect(status().isTooManyRequests());
+        loginFrom(UUID.randomUUID().toString(), proxy).andExpect(status().isBadRequest());
+    }
+
+    private ResultActions loginFrom(String cloudflareIp, String forwardedFor) throws Exception {
+        return mvc.perform(post("/api/auth/login").header("CF-Connecting-IP", cloudflareIp)
+                .header("X-Forwarded-For", forwardedFor).contentType(MediaType.APPLICATION_JSON).content("{}"));
+    }
+
+    @Test
+    @DisplayName("資料庫存不了的字元回 400，不是伺服器錯誤")
+    void nullCharacterIsBadRequest() throws Exception {
+        String token = tokenOf(createUserWithPassword());
+
+        mvc.perform(get("/api/auth/verify").param("token", "a\u0000")).andExpect(status().isBadRequest());
+        json(authorized(post("/api/books"), token), "{\"name\":\"a\\u0000b\",\"language\":\"ENGLISH\"}")
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -78,6 +121,127 @@ class SecurityTest extends IntegrationTest {
 
         mvc.perform(authorized(get("/api/books"), oldToken)).andExpect(status().isUnauthorized());
         mvc.perform(authorized(get("/api/books"), JsonPath.read(response, "$.token"))).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("登出其他裝置：每按一次，之前的登入都失效，只有按的那台繼續，密碼不變")
+    void logoutOthersRevokesOldTokens() throws Exception {
+        User owner = createUserWithPassword();
+        String phone = tokenOf(owner);
+        String laptop = tokenOf(owner);
+
+        String afterFirst = logoutOthers(laptop);
+        String afterSecond = logoutOthers(afterFirst);
+
+        for (String revoked : new String[]{phone, laptop, afterFirst}) {
+            mvc.perform(authorized(get("/api/books"), revoked)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(authorized(get("/api/books"), afterSecond)).andExpect(status().isOk());
+
+        String login = json(post("/api/auth/login"), "10.0.9.1",
+                "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(owner.getEmail(), OLD_PASSWORD))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        mvc.perform(authorized(get("/api/books"), JsonPath.read(login, "$.token"))).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("登出其他裝置：被登出的裝置就算到了該換發的時間，也拿不到新 token")
+    void revokedTokenIsNotRenewed() throws Exception {
+        User owner = createUserWithPassword();
+        String stolen = tokenOf(owner);
+        logoutOthers(tokenOf(owner));
+
+        clock.plusDays(2);
+
+        mvc.perform(authorized(get("/api/books"), stolen))
+                .andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("X-New-Token"));
+    }
+
+    @Test
+    @DisplayName("登出其他裝置：同時有人在改名稱，不會讓被登出的裝置又能用")
+    void concurrentProfileUpdateDoesNotUndoLogoutOthers() throws Exception {
+        User owner = createUserWithPassword();
+        String stolen = tokenOf(owner);
+        AtomicReference<String> current = new AtomicReference<>();
+
+        transaction.executeWithoutResult(tx -> {
+            User loadedBefore = userRepository.findByEmail(owner.getEmail()).orElseThrow();
+            current.set(inAnotherThread(() -> logoutOthers(stolen)).join());
+            loadedBefore.setDisplayName("新名稱");
+        });
+
+        assertThat(userRepository.findByEmail(owner.getEmail()).orElseThrow().getDisplayName()).isEqualTo("新名稱");
+        mvc.perform(authorized(get("/api/books"), stolen)).andExpect(status().isUnauthorized());
+        mvc.perform(authorized(get("/api/books"), current.get())).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("登出其他裝置：送出時密碼剛好改掉，舊的登入拿不到新 token")
+    void logoutOthersDoesNotReviveLoginRevokedMeanwhile() throws Exception {
+        User owner = createUserWithPassword();
+        String stolen = tokenOf(owner);
+        AtomicReference<CompletableFuture<Integer>> logout = new AtomicReference<>();
+
+        transaction.executeWithoutResult(tx -> {
+            User changing = userRepository.findWithLockByEmail(owner.getEmail()).orElseThrow();
+            logout.set(inAnotherThread(() -> mvc.perform(authorized(post("/api/profile/logout-others"), stolen))
+                    .andReturn().getResponse().getStatus()));
+            assertThatThrownBy(() -> logout.get().get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+            changing.setPassword(passwordEncoder.encode(NEW_PASSWORD));
+        });
+
+        assertThat(logout.get().get(10, TimeUnit.SECONDS)).isEqualTo(401);
+        String saved = userRepository.findByEmail(owner.getEmail()).orElseThrow().getPassword();
+        assertThat(passwordEncoder.matches(NEW_PASSWORD, saved)).isTrue();
+    }
+
+    @Test
+    @DisplayName("帳號和密碼都分大小寫")
+    void credentialsAreCaseSensitive() throws Exception {
+        String email = createUserWithPassword().getEmail();
+        String login = "{\"email\":\"%s\",\"password\":\"%s\"}";
+
+        json(post("/api/auth/login"), login.formatted(email.toUpperCase(), OLD_PASSWORD)).andExpect(status().isUnauthorized());
+        json(post("/api/auth/login"), login.formatted(email, OLD_PASSWORD.toLowerCase())).andExpect(status().isUnauthorized());
+        json(post("/api/auth/login"), login.formatted(email, OLD_PASSWORD)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("忘記密碼、重寄驗證信：同時有人改密碼，不會把密碼改回舊的")
+    void mailRequestsDoNotUndoPasswordChange() throws Exception {
+        for (String path : List.of("/api/auth/forgot-password", "/api/auth/resend-verification")) {
+            User owner = createUserWithPassword();
+            owner.setEmailVerified(false);
+            userRepository.save(owner);
+            AtomicReference<CompletableFuture<ResultActions>> request = new AtomicReference<>();
+
+            transaction.executeWithoutResult(tx -> {
+                User changing = userRepository.findWithLockByEmail(owner.getEmail()).orElseThrow();
+                request.set(inAnotherThread(() -> json(post(path), "{\"email\":\"%s\"}".formatted(owner.getEmail()))));
+                assertThatThrownBy(() -> request.get().get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                changing.setPassword(passwordEncoder.encode(NEW_PASSWORD));
+            });
+
+            request.get().get(10, TimeUnit.SECONDS).andExpect(status().isOk());
+            String saved = userRepository.findByEmail(owner.getEmail()).orElseThrow().getPassword();
+            assertThat(passwordEncoder.matches(NEW_PASSWORD, saved)).as(path).isTrue();
+        }
+    }
+
+    private static <T> CompletableFuture<T> inAnotherThread(Callable<T> action) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return action.call();
+            } catch (Exception e) {
+                throw new CompletionException(e);
+            }
+        });
+    }
+
+    private String logoutOthers(String token) throws Exception {
+        String response = mvc.perform(authorized(post("/api/profile/logout-others"), token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.token");
     }
 
     @Test
@@ -160,13 +324,13 @@ class SecurityTest extends IntegrationTest {
     }
 
     private String tokenOf(User owner) {
-        return tokenProvider.generateToken(owner.getEmail(), owner.getPassword());
+        return tokenProvider.generateToken(owner.getEmail(), owner.getLoginStamp());
     }
 
     private String requestResetToken(User owner) throws Exception {
         json(post("/api/auth/forgot-password"), "{\"email\":\"%s\"}".formatted(owner.getEmail())).andExpect(status().isOk());
         ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendPasswordResetEmail(eq(owner.getEmail()), token.capture());
+        verify(emailService, timeout(5000)).sendPasswordResetEmail(eq(owner.getEmail()), token.capture());
         return token.getValue();
     }
 

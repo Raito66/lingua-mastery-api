@@ -23,7 +23,8 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 
 ### 主要功能
 
-- 使用者註冊 / 登入（JWT 驗證）
+- 使用者註冊 / 登入（JWT 驗證，持續使用會自動延長，90 天沒使用才需重新登入）
+- 登出其他裝置
 - Email 驗證（註冊後需驗證才能登入）
 - 忘記密碼 / 重設密碼
 - Rate Limiting（登入、改密碼 5 次/分鐘，註冊、寄信 3 次/10 分鐘，防止暴力攻擊）
@@ -31,7 +32,7 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 - 單字書 CRUD（含重新命名與語言切換）
 - 單字庫（日文 N5 709 字、日文 N4 667 字、英文基礎 376 字、多益核心 1,250 字，每個字都有例句和中文翻譯；新用戶驗證 Email 後自動擁有 N5 和英文基礎）
 - 單字 CRUD
-- CSV 批次匯入單字（含重複檢查、部分成功、UTF-8 / Shift-JIS 編碼自動偵測、500 筆上限）
+- CSV 批次匯入單字（含重複檢查、部分成功、UTF-8 / Shift-JIS 編碼自動偵測、每次 500 筆上限）
 - 單字批次刪除
 - 閃卡測驗與學習統計（全局 + 每本書獨立統計）
 - 間隔重複複習系統（SRS / SM-2 演算法）
@@ -122,6 +123,7 @@ app:
 | GET    | `/api/profile` | 取得個人資料（email、顯示名稱） |
 | PUT    | `/api/profile` | 更新顯示名稱 |
 | PUT    | `/api/profile/password` | 更改密碼，回傳新的 token，其他登入失效 |
+| POST   | `/api/profile/logout-others` | 登出其他裝置，回傳新的 token |
 | PUT    | `/api/profile/daily-goal` | 設定每日新單字目標 |
 
 ### 開發規劃
@@ -129,6 +131,7 @@ app:
 順序可能調整，三個專案（API、Web、App）共用這份規劃。
 
 **下一版**
+- 升級到 Spring Boot 4
 - 資料庫改用 Flyway 管理結構變更
 
 **之後**
@@ -161,7 +164,8 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 
 ### Features
 
-- User registration / login with JWT
+- User registration / login with JWT (extended automatically while in use; expires after 90 days without use)
+- Sign out other devices
 - Email verification (required before login)
 - Forgot password / password reset
 - Rate limiting per IP (login and password change: 5/min, registration and emails: 3/10min)
@@ -260,6 +264,7 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 | GET    | `/api/profile` | Get the profile (email, display name) |
 | PUT    | `/api/profile` | Update the display name |
 | PUT    | `/api/profile/password` | Change the password; returns a new token and signs out other sessions |
+| POST   | `/api/profile/logout-others` | Sign out other devices; returns a new token |
 | PUT    | `/api/profile/daily-goal` | Set the daily new-word goal |
 
 ### Roadmap
@@ -267,6 +272,7 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 The order may change. The API, Web and App projects share this roadmap.
 
 **Next release**
+- Upgrade to Spring Boot 4
 - Manage database schema changes with Flyway
 
 **Later**
@@ -281,6 +287,16 @@ The order may change. The API, Web and App projects share this roadmap.
 ---
 
 ## 更新日誌 / Changelog
+
+### v1.0.8 (2026-12-26)
+- 新增：持續使用會自動延長登入，90 天沒使用才需重新登入。回應標頭 `X-New-Token` 會帶新的 token
+- 新增：登出其他裝置（`POST /api/profile/logout-others`），不用改密碼
+- 修正：同時改密碼和改名稱時，密碼可能被改回舊的
+- 安全：同一來源的請求總數、同一帳號的登入失敗次數、寄給同一個信箱的次數都有上限
+- 安全：內容和數量有上限（每本 3,000 個單字、約 50 萬字；每個帳號 100 本、20,000 個單字、每天作答 1 萬次）
+- 安全：更新第三方套件；Docker 改用一般使用者執行
+- 改進：大量作答、匯入大檔案、寄信變慢時，不會影響其他使用者
+- 改進：資料表補上索引，首頁、選擇題和刪除單字更快；CSV 引號沒有成對時會提示並停止匯入
 
 ### v1.0.7 (2026-12-25)
 - 改善：登入維持 30 天，不用每天重新登入
@@ -394,6 +410,16 @@ The order may change. The API, Web and App projects share this roadmap.
 - 初始版本：使用者驗證、單字書 CRUD、閃卡測驗、學習統計
 
 ---
+
+### v1.0.8 (2026-12-26)
+- Add: sign-in is extended automatically while in use and only expires after 90 days without use. The `X-New-Token` response header carries the new token
+- Add: sign out other devices (`POST /api/profile/logout-others`) without changing the password
+- Fix: changing the password and the display name at the same time could bring the old password back
+- Security: limits on total requests per source, failed sign-ins per account and emails per address
+- Security: size limits (3,000 words and 1.5 MB of text per book; 100 books, 20,000 words and 10,000 answers a day per account)
+- Security: updated third-party libraries; the Docker image now runs as a non-root user
+- Improve: many answers at once, large imports or slow email delivery no longer affect other users
+- Improve: added database indexes, so the home page, quizzes and deleting words are faster; a CSV with an unclosed quote now stops with a clear message
 
 ### v1.0.7 (2026-12-25)
 - Improved: stay signed in for 30 days instead of signing in every day

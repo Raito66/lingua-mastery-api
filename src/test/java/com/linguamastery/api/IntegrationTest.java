@@ -12,7 +12,10 @@ import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcBuilderCustomizer;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -23,13 +26,15 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
 @SpringBootTest(properties = {
         "jwt.secret=test-only-secret-0123456789-0123456789",
         "resend.api-key=re_test",
         "app.mail.from=test@example.test"
 })
 @AutoConfigureMockMvc
-@Import(TestClock.Config.class)
+@Import({TestClock.Config.class, IntegrationTest.ClientIps.class})
 abstract class IntegrationTest {
 
     private static final EmbeddedPostgres POSTGRES = startPostgres();
@@ -47,6 +52,18 @@ abstract class IntegrationTest {
         registry.add("spring.datasource.url", () -> POSTGRES.getJdbcUrl("postgres", "postgres"));
         registry.add("spring.datasource.username", () -> "postgres");
         registry.add("spring.datasource.password", () -> "");
+    }
+
+    /** 預設每個請求都來自不同 IP，測試之間才不會互相用掉 RateLimitFilter 的次數 */
+    @TestConfiguration
+    static class ClientIps {
+        @Bean
+        MockMvcBuilderCustomizer differentIps() {
+            return builder -> builder.defaultRequest(get("/").with(request -> {
+                request.setRemoteAddr(UUID.randomUUID().toString());
+                return request;
+            }));
+        }
     }
 
     @Autowired

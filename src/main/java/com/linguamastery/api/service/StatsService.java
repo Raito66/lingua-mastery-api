@@ -15,12 +15,16 @@ import com.linguamastery.api.repository.UserWordStatusRepository;
 import com.linguamastery.api.repository.WordBookRepository;
 import com.linguamastery.api.repository.WordRepository;
 import com.linguamastery.api.repository.WordReviewRepository;
+import com.linguamastery.api.security.RateLimiter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -28,9 +32,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static com.linguamastery.api.security.RateLimiter.max;
+
 @Service
 @RequiredArgsConstructor
 public class StatsService {
+
+    // 每次作答都會留一筆紀錄，不限制的話一個帳號就能塞滿資料庫。正常使用一天不會到 1 萬次
+    private final RateLimiter dailyAnswers = new RateLimiter(max(10_000, Duration.ofDays(1)));
 
     private final StudyLogRepository studyLogRepository;
     private final UserRepository userRepository;
@@ -131,6 +140,9 @@ public class StatsService {
     /** 閃卡、選擇題、複習每答一題都要呼叫，學習次數、正確率和今日學習都從這裡來（每日筆數用原子性 upsert，並發安全） */
     @Transactional
     public void recordAnswer(User user, Word word, boolean correct) {
+        if (!dailyAnswers.tryUse(user.getId().toString())) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "今天練習的次數已達上限，明天再繼續吧");
+        }
         StudyLog log = new StudyLog();
         log.setUser(user);
         log.setWord(word);

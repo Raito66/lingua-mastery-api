@@ -6,10 +6,6 @@ import com.linguamastery.api.model.Word;
 import com.linguamastery.api.repository.UserWordStatusRepository;
 import com.linguamastery.api.repository.WordReviewRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,23 +20,9 @@ public class ProficiencyService {
     private final UserWordStatusRepository statusRepository;
     private final WordReviewRepository reviewRepository;
 
-    // 自注入 proxy，使 doUpdate 的 REQUIRES_NEW 能被 Spring AOP 攔截
-    @Lazy
-    @Autowired
-    private ProficiencyService self;
-
-    /** 回傳更新後的熟練度等級 */
+    /** 回傳更新後的熟練度等級。呼叫前要先鎖住使用者，同時作答才不會重複新增 */
+    @Transactional(propagation = Propagation.MANDATORY)
     public int updateStatus(User user, Word word, boolean correct) {
-        try {
-            return self.doUpdate(user, word, correct);
-        } catch (DataIntegrityViolationException e) {
-            // 並發 INSERT 衝突：舊 transaction 已結束，REQUIRES_NEW 開新 transaction 重試
-            return self.doUpdate(user, word, correct);
-        }
-    }
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public int doUpdate(User user, Word word, boolean correct) {
         UserWordStatus status = statusRepository
                 .findByUserIdAndWordId(user.getId(), word.getId())
                 .orElseGet(() -> {

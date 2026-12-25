@@ -12,6 +12,7 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
     show-sql: false
+    open-in-view: false  # 否則寄信、匯入 CSV 時整段都佔著資料庫連線
   servlet:
     multipart:
       max-file-size: 5MB
@@ -19,10 +20,13 @@ spring:
 
 server:
   port: ${PORT:8080}
+  tomcat:
+    threads:
+      max: 50  # 預設 200。記憶體只有 512 MB，同時處理太多會用光；其餘的排隊等
 
 jwt:
   secret: ${JWT_SECRET}
-  expiration-ms: 2592000000  # 30 天
+  expiration-ms: 7776000000  # 90 天沒使用才登出，使用中會自動換發
 
 resend:
   api-key: ${RESEND_API_KEY}

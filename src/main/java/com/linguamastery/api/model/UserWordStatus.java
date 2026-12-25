@@ -6,7 +6,8 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "user_word_status",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "word_id"}))
+        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "word_id"}),
+        indexes = @Index(name = "idx_user_word_status_word", columnList = "word_id"))
 @Data
 @NoArgsConstructor
 public class UserWordStatus {

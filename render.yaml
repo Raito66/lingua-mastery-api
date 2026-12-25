@@ -4,6 +4,7 @@ databases:
     user: lingua_mastery_user
     plan: basic-256mb
     diskSizeGB: 1
+    ipAllowList: []  # 只有同帳號的 Render 服務能連，不開放外部
 
 services:
   - type: web

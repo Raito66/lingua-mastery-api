@@ -49,19 +49,19 @@ public class QuizService {
             return List.of();
         }
 
-        List<Word> allBookWords = wordRepository.findByBookIdOrderByCreatedAtDesc(bookId);
+        List<Object[]> translations = wordRepository.findTranslationsByBookId(bookId);
 
         return quizWords.stream()
-                .map(word -> buildQuestion(word, allBookWords, user.getId(), bookId))
+                .map(word -> buildQuestion(word, translations, user.getId(), bookId))
                 .filter(q -> q.getOptions().size() >= MIN_OPTIONS) // 過濾選項不足的題目
                 .toList();
     }
 
-    private QuizQuestion buildQuestion(Word correct, List<Word> allBookWords, Long userId, Long bookId) {
+    private QuizQuestion buildQuestion(Word correct, List<Object[]> translations, Long userId, Long bookId) {
         // 過濾掉正確答案，收集錯誤選項池
-        List<String> pool = allBookWords.stream()
-                .filter(w -> !w.getId().equals(correct.getId()))
-                .map(Word::getTranslation)
+        List<String> pool = translations.stream()
+                .filter(row -> !row[0].equals(correct.getId()))
+                .map(row -> (String) row[1])
                 .collect(Collectors.toCollection(ArrayList::new));
 
         // Fisher-Yates shuffle（使用 ThreadLocalRandom，thread-safe）

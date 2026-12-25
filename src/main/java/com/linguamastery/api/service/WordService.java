@@ -32,6 +32,10 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -62,7 +66,6 @@ public class WordService {
     @Transactional
     public WordResponse addWord(String email, Long bookId, WordRequest request) {
         WordBook book = getBookForUser(email, bookId);
-
         if (wordRepository.existsByBookIdAndWord(bookId, request.getWord().trim())) {
             throw new IllegalArgumentException("「" + request.getWord().trim() + "」已存在於此單字本");
         }
@@ -70,6 +73,9 @@ public class WordService {
         Word word = new Word();
         word.setBook(book);
         applyRequest(word, request);
+        if (roomLeft(book) == 0 || bytesLeft(book) < bytes(word)) {
+            throw new IllegalArgumentException(FULL);
+        }
 
         return WordResponse.from(wordRepository.save(word), 0, false);
     }
@@ -80,12 +86,27 @@ public class WordService {
                 .orElseThrow(() -> new IllegalArgumentException("單字不存在"));
 
         validateOwnership(email, word);
+        int before = bytes(word);
+        long bytesLeft = bytesLeft(word.getBook());
         applyRequest(word, request);
+        int added = bytes(word) - before;
+        if (added > 0 && added > bytesLeft) {
+            throw new IllegalArgumentException(FULL);
+        }
 
         return wordResponseMapper.toResponse(getUser(email).getId(), wordRepository.save(word));
     }
 
     private static final int MAX_IMPORT_ROWS = 500;
+    /** 一筆資料最多跨幾行。引號沒關時解析器會把後面全部當成同一筆，每多一行就重抄一次，大檔案會耗盡 CPU */
+    private static final int MAX_LINES_PER_ROW = 50;
+    /** 列表和選擇題會一次載入整本，太多會用光記憶體 */
+    static final int MAX_WORDS_PER_BOOK = 3_000;
+    static final int MAX_WORDS_PER_USER = 20_000;
+    static final int MAX_BYTES_PER_BOOK = 1_500_000; // UTF-8，約 50 萬個中文字
+    private static final String FULL = "單字本放不下了（每本最多 " + MAX_WORDS_PER_BOOK + " 個單字、約 50 萬字，每個帳號最多 " + MAX_WORDS_PER_USER + " 個單字）";
+    /** 正在匯入的使用者。同時匯入多份時，每份都以為還有空間，加起來會超過上限 */
+    private final Set<Long> importing = ConcurrentHashMap.newKeySet();
 
     /**
      * 偵測 CSV 編碼並計算 BOM offset，回傳 [charset, bomByteCount]。
@@ -113,7 +134,20 @@ public class WordService {
     // 確保部分失敗不會 rollback 已成功的行。
     public ImportResultResponse importWords(String email, Long bookId, MultipartFile file) throws IOException {
         WordBook book = getBookForUser(email, bookId);
+        Long userId = book.getUser().getId();
+        if (!importing.add(userId)) {
+            throw new IllegalArgumentException("上一份檔案還在匯入，請稍後再試");
+        }
+        try {
+            return importInto(book, file);
+        } finally {
+            importing.remove(userId);
+        }
+    }
 
+    private ImportResultResponse importInto(WordBook book, MultipartFile file) throws IOException {
+        long room = roomLeft(book);
+        long bytesLeft = bytesLeft(book);
         int success = 0;
         int failed = 0;
         List<String> errors = new ArrayList<>();
@@ -127,6 +161,7 @@ public class WordService {
                 new InputStreamReader(
                         new ByteArrayInputStream(bytes, offset, bytes.length - offset), charset))
                 .withSkipLines(1)   // 跳過表頭
+                .withMultilineLimit(MAX_LINES_PER_ROW)
                 .build()) {
 
             int lineNum = 1;       // 第 1 行為表頭（已跳過），從第 2 行開始計
@@ -139,12 +174,16 @@ public class WordService {
                     if (row == null) break;
                 } catch (Exception e) {
                     failed++;
-                    errors.add("第 " + lineNum + " 行：CSV 格式錯誤");
-                    continue;
+                    errors.add("第 " + lineNum + " 行：CSV 格式錯誤（可能是引號沒有成對），後面的資料沒有匯入");
+                    break;
                 }
                 rowsRead++;
                 if (rowsRead > MAX_IMPORT_ROWS) {
                     errors.add("已達最大匯入上限（" + MAX_IMPORT_ROWS + " 筆），後續資料已略過");
+                    break;
+                }
+                if (success >= room) {
+                    errors.add(FULL + "，後續資料已略過");
                     break;
                 }
                 try {
@@ -190,7 +229,12 @@ public class WordService {
                     word.setExample(example.isEmpty() ? null : example);
                     word.setLevel(level);
                     word.setLanguage(book.getLanguage());
+                    if (bytes(word) > bytesLeft) {
+                        errors.add(FULL + "，後續資料已略過");
+                        break;
+                    }
                     wordRepository.save(word);
+                    bytesLeft -= bytes(word);
                     success++;
 
                 } catch (IllegalArgumentException e) {
@@ -241,6 +285,22 @@ public class WordService {
         studyLogRepository.deleteByWordIds(wordIds);
         wordReviewRepository.deleteByWordIds(wordIds);
         statusRepository.deleteByWordIds(wordIds);
+    }
+
+    /** 這本單字本還能加幾個單字 */
+    private long roomLeft(WordBook book) {
+        return Math.max(0, Math.min(MAX_WORDS_PER_BOOK - wordRepository.countByBookId(book.getId()),
+                MAX_WORDS_PER_USER - wordRepository.countByBookUserId(book.getUser().getId())));
+    }
+
+    /** 這本單字本還能加多少內容 */
+    private long bytesLeft(WordBook book) {
+        return MAX_BYTES_PER_BOOK - wordRepository.countBytesByBookId(book.getId());
+    }
+
+    private static int bytes(Word word) {
+        return Stream.of(word.getWord(), word.getReading(), word.getTranslation(), word.getExample())
+                .filter(Objects::nonNull).mapToInt(text -> text.getBytes(StandardCharsets.UTF_8).length).sum();
     }
 
     private void applyRequest(Word word, WordRequest request) {

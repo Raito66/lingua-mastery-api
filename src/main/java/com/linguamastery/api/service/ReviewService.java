@@ -79,7 +79,7 @@ public class ReviewService {
     /** 提交複習結果，依 SM-2 演算法更新排程，回傳餵食前後的生物 */
     @Transactional
     public ReviewResultResponse submitReview(String email, Long wordId, boolean correct) {
-        User user = getUser(email);
+        User user = lockUser(email);
         Word word = wordRepository.findById(wordId)
                 .orElseThrow(() -> new IllegalArgumentException("單字不存在"));
 
@@ -99,11 +99,12 @@ public class ReviewService {
                     return r;
                 });
 
+        // 要在更新排程之前：「已精通」看的是這次作答前的間隔
+        int level = proficiencyService.updateStatus(user, word, correct);
         applySM2(review, correct);
         reviewRepository.save(review);
 
         statsService.recordAnswer(user, word, correct);
-        int level = proficiencyService.updateStatus(user, word, correct);
         return new ReviewResultResponse(before, Creature.of(wordId, level, false));
     }
 
@@ -175,6 +176,12 @@ public class ReviewService {
     }
 
     // ── 共用 ──────────────────────────────────────────────────────────────────
+
+    /** 鎖住使用者：同一個人同時送出的作答要排隊，否則會重複新增複習排程 */
+    private User lockUser(String email) {
+        return userRepository.findWithLockByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("使用者不存在"));
+    }
 
     private User getUser(String email) {
         return userRepository.findByEmail(email)

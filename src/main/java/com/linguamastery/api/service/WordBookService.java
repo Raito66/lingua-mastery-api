@@ -21,6 +21,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WordBookService {
 
+    static final int MAX_BOOKS = 100;
+
     private final WordBookRepository wordBookRepository;
     private final WordRepository wordRepository;
     private final WordReviewRepository wordReviewRepository;
@@ -40,6 +42,9 @@ public class WordBookService {
     @Transactional
     public WordBookResponse createBook(String email, WordBookRequest request) {
         User user = getUser(email);
+        if (wordBookRepository.countByUserId(user.getId()) >= MAX_BOOKS) {
+            throw new IllegalArgumentException("單字本最多 " + MAX_BOOKS + " 本");
+        }
 
         WordBook book = new WordBook();
         book.setUser(user);

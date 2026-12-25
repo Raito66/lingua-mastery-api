@@ -10,6 +10,7 @@ import java.util.Set;
 
 public interface WordBookRepository extends JpaRepository<WordBook, Long> {
     List<WordBook> findByUserIdOrderByCreatedAtDesc(Long userId);
+    long countByUserId(Long userId);
 
     /** 使用者已加入的內建單字本代號 */
     @Query("SELECT b.builtinKey FROM WordBook b WHERE b.user.id = :userId AND b.builtinKey IS NOT NULL")

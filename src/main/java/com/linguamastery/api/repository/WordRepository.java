@@ -12,6 +12,15 @@ import java.util.List;
 public interface WordRepository extends JpaRepository<Word, Long> {
     List<Word> findByBookIdOrderByCreatedAtDesc(Long bookId);
     long countByBookId(Long bookId);
+
+    /** 整本的 [單字 id, 翻譯]，選擇題找錯誤選項用，不必載入例句等其他內容 */
+    @Query("SELECT w.id, w.translation FROM Word w WHERE w.book.id = :bookId")
+    List<Object[]> findTranslationsByBookId(@Param("bookId") Long bookId);
+
+    long countByBookUserId(Long userId);
+
+    @Query("SELECT COALESCE(SUM(OCTET_LENGTH(w.word) + OCTET_LENGTH(w.translation) + COALESCE(OCTET_LENGTH(w.reading), 0) + COALESCE(OCTET_LENGTH(w.example), 0)), 0) FROM Word w WHERE w.book.id = :bookId")
+    long countBytesByBookId(@Param("bookId") Long bookId);
     boolean existsByBookIdAndWord(Long bookId, String word);
 
     @Query(value = "SELECT * FROM words WHERE book_id = :bookId ORDER BY RANDOM() LIMIT :limit", nativeQuery = true)

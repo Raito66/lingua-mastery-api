@@ -21,3 +21,7 @@ jobs:
           cache: gradle
       # 測試用內嵌 PostgreSQL，不需另外啟動資料庫
       - run: ./gradlew build
+      # 正式站用這個映像檔部署，先確認能打包，而且不是用 root 執行
+      - run: |
+          docker build -t api .
+          docker run --rm --entrypoint sh api -c 'test "$(id -u)" != 0 && test -r app.jar && java -version'
