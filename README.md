@@ -29,14 +29,15 @@ LinguaMastery 後端 API，基於 Spring Boot 開發，提供語言學習平台�
 - Rate Limiting（登入 5 次/分鐘、註冊 3 次/10 分鐘，防止暴力攻擊）
 - 密碼強度驗證（至少 8 碼，須含英文字母與數字）
 - 單字書 CRUD（含重新命名與語言切換）
-- 內建單字本（日文 N5 709 字、英文基礎 376 字，新用戶驗證 Email 後自動擁有）
+- 單字庫（日文 N5 709 字、日文 N4 667 字、英文基礎 376 字、多益核心 1,250 字，每個字都有例句和中文翻譯；新用戶驗證 Email 後自動擁有 N5 和英文基礎）
 - 單字 CRUD
 - CSV 批次匯入單字（含重複檢查、部分成功、UTF-8 / Shift-JIS 編碼自動偵測、500 筆上限）
 - 單字批次刪除
 - 閃卡測驗與學習統計（全局 + 每本書獨立統計）
 - 間隔重複複習系統（SRS / SM-2 演算法）
 - 單字養成（每個單字是一隻生物，複習就是餵食，熟練度決定孵化與進化）
-- 每日學習 Streak（連續天數 + 今日練習數）
+- 每日新單字目標（每本每天 1～1000 個，預設 10 個，達標後可繼續背）
+- 每日學習 Streak（連續天數 + 今天背了幾個單字）
 - 選擇題測驗（四選一，Fisher-Yates 隨機選項）
 - 會員個人資料（顯示名稱編輯、密碼更改）
 
@@ -107,19 +108,21 @@ app:
 | GET    | `/api/study/{bookId}` | 取得本次閃卡題目 |
 | POST   | `/api/study/result` | 提交閃卡答題結果 |
 | GET    | `/api/stats` | 取得學習統計 |
-| GET    | `/api/stats/streak` | 取得連續天數與今日練習數 |
+| GET    | `/api/stats/streak` | 取得連續天數、今日練習數、今天背了幾個單字 |
 | GET    | `/api/stats/book/{bookId}` | 取得單一書本統計（練習次數、準確率、熟練度分布） |
 | GET    | `/api/quiz/{bookId}` | 取得選擇題題目（四選一） |
 | GET    | `/api/review/stats` | 取得各書今日複習數量 |
-| GET    | `/api/review/{bookId}` | 取得本次 SRS 複習單字 |
+| GET    | `/api/review/{bookId}` | 取得本次 SRS 複習單字（`keepGoing=false` 時，達成今日目標後不再給新單字） |
 | POST   | `/api/review/result` | 提交 SRS 複習結果（更新排程） |
 | POST   | `/api/books/{bookId}/words/import` | CSV 批次匯入單字 |
-| GET    | `/api/books/builtin` | 內建單字本清單 |
+| GET    | `/api/books/builtin` | 單字庫清單（含來源與授權連結） |
+| GET    | `/api/books/builtin/{key}/words` | 預覽單字庫某一本的前 20 個單字 |
 | POST   | `/api/books/builtin/{key}` | 加入內建單字本 |
 | DELETE | `/api/words/batch` | 批次刪除單字 |
 | GET    | `/api/profile` | 取得個人資料（email、顯示名稱） |
 | PUT    | `/api/profile` | 更新顯示名稱 |
 | PUT    | `/api/profile/password` | 更改密碼 |
+| PUT    | `/api/profile/daily-goal` | 設定每日新單字目標 |
 
 ---
 
@@ -148,14 +151,15 @@ Backend API for LinguaMastery, a gamified language learning platform. Built with
 - Rate limiting (login: 5/min, register: 3/10min per IP)
 - Password strength validation (min 8 chars, letters + numbers required)
 - Vocabulary book CRUD (rename & language switch)
-- Built-in word books (709 Japanese N5 words, 376 basic English words; new users get both after verifying their email)
+- Word library (709 Japanese N5, 667 Japanese N4, 376 basic English and 1,250 TOEIC words, each with an example sentence and its Chinese translation; new users get N5 and basic English after verifying their email)
 - Word CRUD
 - CSV batch import (duplicate check, partial success, UTF-8 / Shift-JIS auto-detection, 500 row limit)
 - Batch word deletion
 - Flashcard study and learning statistics (global + per-book)
 - Spaced Repetition System (SRS / SM-2 algorithm)
 - Word creatures (each word is a creature; reviewing feeds it, and proficiency makes it hatch and evolve)
-- Daily learning streak (consecutive days + today's count)
+- Daily new-word goal (1–1000 per book per day, default 10; users can keep going after reaching it)
+- Daily learning streak (consecutive days + words learned today)
 - Multiple choice quiz (4 options, Fisher-Yates randomization)
 - Member profile (display name edit, password change)
 
@@ -219,7 +223,8 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 | POST   | `/api/books` | Create a word book |
 | PUT    | `/api/books/{id}` | Update a book's name / language |
 | DELETE | `/api/books/{id}` | Delete a word book |
-| GET    | `/api/books/builtin` | List built-in word books |
+| GET    | `/api/books/builtin` | List the word library (with source and licence links) |
+| GET    | `/api/books/builtin/{key}/words` | Preview the first 20 words of a library book |
 | POST   | `/api/books/builtin/{key}` | Add a built-in word book |
 | GET    | `/api/books/{bookId}/words` | List words |
 | POST   | `/api/books/{bookId}/words` | Add a word |
@@ -231,18 +236,28 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 | POST   | `/api/study/result` | Submit flashcard results |
 | GET    | `/api/quiz/{bookId}` | Get multiple choice questions |
 | GET    | `/api/review/stats` | Get the number of reviews due today per book |
-| GET    | `/api/review/{bookId}` | Get words for an SRS review |
+| GET    | `/api/review/{bookId}` | Get words for an SRS review (with `keepGoing=false`, no new words after today's goal) |
 | POST   | `/api/review/result` | Submit SRS results (updates the schedule) |
 | GET    | `/api/stats` | Get learning statistics |
-| GET    | `/api/stats/streak` | Get the streak and today's count |
+| GET    | `/api/stats/streak` | Get the streak, today's answers and the words learned today |
 | GET    | `/api/stats/book/{bookId}` | Get statistics for one book |
 | GET    | `/api/profile` | Get the profile (email, display name) |
 | PUT    | `/api/profile` | Update the display name |
 | PUT    | `/api/profile/password` | Change the password |
+| PUT    | `/api/profile/daily-goal` | Set the daily new-word goal |
 
 ---
 
 ## 更新日誌 / Changelog
+
+### v1.0.5 (2026-12-25)
+- 新增：單字庫加入日文 N4（667 字）與多益核心單字（1,250 字），可先預覽再加入
+- 新增：四本單字本的每個單字都有例句和中文翻譯，之前加入的單字本也會補上
+- 新增：標明單字來源、作者與授權條款，並附連結（詳見 `src/main/resources/builtin/SOURCES.md`）
+- 新增：每日新單字目標（1～1000，預設 10），達標後可繼續背
+- 新增：今天背了幾個單字、其中幾個是新學的
+- 修正：複習也計入學習次數與正確率（只算更版後的複習）
+- 修正：選擇題不再出現兩個意思相同的選項
 
 ### v1.0.4 (2026-12-25)
 - 新增：內建單字本 — 日文 N5（709 字）與英文基礎（376 字），新用戶驗證 Email 後自動擁有，既有用戶可自行加入（資料來源見 `src/main/resources/builtin/SOURCES.md`）
@@ -335,6 +350,15 @@ Tests use an embedded PostgreSQL, so no database or Docker is needed.
 - 初始版本：使用者驗證、單字書 CRUD、閃卡測驗、學習統計
 
 ---
+
+### v1.0.5 (2026-12-25)
+- Add: Japanese N4 (667 words) and TOEIC core words (1,250 words) in the word library, with a preview before adding
+- Add: every word in the four library books has an example sentence and a Chinese translation, including books added earlier
+- Add: sources, authors and licences are shown with links (see `src/main/resources/builtin/SOURCES.md`)
+- Add: daily new-word goal (1–1000, default 10); users can keep going after reaching it
+- Add: number of words practised today and how many were new
+- Fixed: reviews now count towards total answers and accuracy (only reviews made after this release)
+- Fixed: quiz options no longer include two answers with the same meaning
 
 ### v1.0.4 (2026-12-25)
 - Add: built-in word books — Japanese N5 (709 words) and basic English (376 words); new users get both after verifying their email, existing users can add them (sources: `src/main/resources/builtin/SOURCES.md`)

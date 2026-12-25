@@ -32,6 +32,12 @@ public interface WordReviewRepository extends JpaRepository<WordReview, Long> {
     @Query("SELECT wr.word.book.id, COUNT(wr) FROM WordReview wr WHERE wr.user.id = :userId AND wr.nextReviewAt <= :today GROUP BY wr.word.book.id")
     List<Object[]> countDueByBookForUser(@Param("userId") Long userId, @Param("today") LocalDate today);
 
+    /** 統計每本單字書今天已學的新單字數，回傳 [bookId, count] 陣列 */
+    @Query("SELECT wr.word.book.id, COUNT(wr) FROM WordReview wr WHERE wr.user.id = :userId AND wr.firstReviewedOn = :today GROUP BY wr.word.book.id")
+    List<Object[]> countNewLearnedByBookForUser(@Param("userId") Long userId, @Param("today") LocalDate today);
+
+    long countByUserIdAndFirstReviewedOn(Long userId, LocalDate date);
+
     @Modifying
     @Query("DELETE FROM WordReview wr WHERE wr.word.book.id = :bookId")
     void deleteByBookId(@Param("bookId") Long bookId);

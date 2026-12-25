@@ -56,7 +56,7 @@ class DeleteStudiedWordsTest extends IntegrationTest {
         assertHasHistory(cat, false);
         assertThat(wordRepository.existsById(dog.getId())).isTrue();
         assertHasHistory(dog, true);
-        assertThat(studyLogRepository.countByUserIdAndBookId(owner.getId(), book.getId())).isEqualTo(1);
+        assertThat(studyLogRepository.countByUserIdAndBookId(owner.getId(), book.getId())).isEqualTo(2); // 閃卡、複習各一次
     }
 
     @Test
@@ -86,7 +86,7 @@ class DeleteStudiedWordsTest extends IntegrationTest {
         assertHasHistory(cat, false);
         assertThat(wordRepository.existsById(bird.getId())).isTrue();
         assertHasHistory(bird, true);
-        assertThat(studyLogRepository.countByUserId(owner.getId())).isEqualTo(1);
+        assertThat(studyLogRepository.countByUserId(owner.getId())).isEqualTo(2); // 閃卡、複習各一次
     }
 
     @Test

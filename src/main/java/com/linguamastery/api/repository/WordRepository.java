@@ -17,8 +17,8 @@ public interface WordRepository extends JpaRepository<Word, Long> {
     @Query(value = "SELECT * FROM words WHERE book_id = :bookId ORDER BY RANDOM() LIMIT :limit", nativeQuery = true)
     List<Word> findRandomWordsByBookId(@Param("bookId") Long bookId, @Param("limit") int limit);
 
-    /** 取得尚未加入 SRS 的新單字（使用者從未複習過） */
-    @Query("SELECT w FROM Word w WHERE w.book.id = :bookId AND w.id NOT IN (SELECT wr.word.id FROM WordReview wr WHERE wr.user.id = :userId)")
+    /** 取得尚未加入 SRS 的新單字（使用者從未複習過），依加入單字本的順序 */
+    @Query("SELECT w FROM Word w WHERE w.book.id = :bookId AND w.id NOT IN (SELECT wr.word.id FROM WordReview wr WHERE wr.user.id = :userId) ORDER BY w.id")
     List<Word> findNewWordsForReview(@Param("bookId") Long bookId, @Param("userId") Long userId, Pageable pageable);
 
     /** 計算尚未加入 SRS 的新單字數量（單一書本，僅在單本統計時使用） */

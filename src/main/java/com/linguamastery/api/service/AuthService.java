@@ -81,7 +81,7 @@ public class AuthService {
         userRepository.save(user);
 
         try {
-            builtinBookService.addAll(user.getEmail());
+            builtinBookService.addStarterBooks(user.getEmail());
         } catch (RuntimeException e) {
             log.error("內建單字本加入失敗", e); // 帳號已驗證成功，之後仍可手動加入
         }

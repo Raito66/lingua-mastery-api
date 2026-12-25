@@ -4,7 +4,9 @@ import com.linguamastery.api.dto.BookStatsResponse;
 import com.linguamastery.api.dto.StatsResponse;
 import com.linguamastery.api.dto.StreakResponse;
 import com.linguamastery.api.model.DailyRecord;
+import com.linguamastery.api.model.StudyLog;
 import com.linguamastery.api.model.User;
+import com.linguamastery.api.model.Word;
 import com.linguamastery.api.model.WordBook;
 import com.linguamastery.api.repository.DailyRecordRepository;
 import com.linguamastery.api.repository.StudyLogRepository;
@@ -12,6 +14,7 @@ import com.linguamastery.api.repository.UserRepository;
 import com.linguamastery.api.repository.UserWordStatusRepository;
 import com.linguamastery.api.repository.WordBookRepository;
 import com.linguamastery.api.repository.WordRepository;
+import com.linguamastery.api.repository.WordReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -19,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +38,7 @@ public class StatsService {
     private final WordBookRepository wordBookRepository;
     private final WordRepository wordRepository;
     private final UserWordStatusRepository userWordStatusRepository;
+    private final WordReviewRepository wordReviewRepository;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -75,7 +81,13 @@ public class StatsService {
             }
         }
 
-        return new StreakResponse(streak, todayCount);
+        // 作答時間以伺服器時區存放，要把台灣時間的今天 0 點換算過去再比較
+        LocalDateTime todayStart = LocalDate.now(clock).atStartOfDay(clock.getZone())
+                .withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+        long todayWords = studyLogRepository.countDistinctWordsSince(user.getId(), todayStart);
+        long todayNewWords = wordReviewRepository.countByUserIdAndFirstReviewedOn(user.getId(), LocalDate.now(clock));
+
+        return new StreakResponse(streak, todayCount, todayWords, todayNewWords);
     }
 
     @Transactional(readOnly = true)
@@ -116,9 +128,14 @@ public class StatsService {
         return response;
     }
 
-    /** StudyService / ReviewService 呼叫，記錄今日學習（原子性 upsert，並發安全） */
+    /** 閃卡、選擇題、複習每答一題都要呼叫，學習次數、正確率和今日學習都從這裡來（每日筆數用原子性 upsert，並發安全） */
     @Transactional
-    public void recordDailyActivity(User user) {
+    public void recordAnswer(User user, Word word, boolean correct) {
+        StudyLog log = new StudyLog();
+        log.setUser(user);
+        log.setWord(word);
+        log.setCorrect(correct);
+        studyLogRepository.save(log);
         dailyRecordRepository.upsertDailyRecord(user.getId(), LocalDate.now(clock));
     }
 }

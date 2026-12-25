@@ -8,4 +8,5 @@ import lombok.Data;
 public class ProfileResponse {
     private String email;
     private String displayName;
+    private int dailyNewGoal;
 }

@@ -1,6 +1,7 @@
 package com.linguamastery.api.controller;
 
 import com.linguamastery.api.dto.BuiltinBookResponse;
+import com.linguamastery.api.dto.BuiltinWordResponse;
 import com.linguamastery.api.dto.WordBookRequest;
 import com.linguamastery.api.dto.WordBookResponse;
 import com.linguamastery.api.service.BuiltinBookService;
@@ -38,6 +39,12 @@ public class WordBookController {
     @GetMapping("/builtin")
     public ResponseEntity<List<BuiltinBookResponse>> getBuiltinBooks(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(builtinBookService.list(userDetails.getUsername()));
+    }
+
+    /** 預覽內建單字本的前幾個單字 */
+    @GetMapping("/builtin/{key}/words")
+    public ResponseEntity<List<BuiltinWordResponse>> previewBuiltinBook(@PathVariable String key) {
+        return ResponseEntity.ok(builtinBookService.preview(key));
     }
 
     /** 把內建單字本加入自己的帳號 */

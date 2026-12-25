@@ -22,6 +22,7 @@ public class WordResponseMapper {
 
     private final UserWordStatusRepository statusRepository;
     private final WordReviewRepository reviewRepository;
+    private final BuiltinBookService builtinBookService;
     private final Clock clock;
 
     /** 同一本單字本的多個單字，狀態一次查完避免 N+1 */
@@ -31,7 +32,7 @@ public class WordResponseMapper {
         Set<Long> dueWordIds = reviewRepository.findDueWordIds(userId, bookId, LocalDate.now(clock));
 
         return words.stream()
-                .map(w -> WordResponse.from(w, levels.getOrDefault(w.getId(), 0), dueWordIds.contains(w.getId())))
+                .map(w -> toResponse(w, levels.getOrDefault(w.getId(), 0), dueWordIds.contains(w.getId())))
                 .toList();
     }
 
@@ -40,6 +41,12 @@ public class WordResponseMapper {
                 .map(UserWordStatus::getLevel).orElse(0);
         boolean due = reviewRepository.findByUserIdAndWordId(userId, word.getId())
                 .map(r -> !r.getNextReviewAt().isAfter(LocalDate.now(clock))).orElse(false);
-        return WordResponse.from(word, level, due);
+        return toResponse(word, level, due);
+    }
+
+    private WordResponse toResponse(Word word, int level, boolean due) {
+        WordResponse response = WordResponse.from(word, level, due);
+        response.setExample(builtinBookService.exampleFor(word));
+        return response;
     }
 }

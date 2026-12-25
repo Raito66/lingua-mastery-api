@@ -32,7 +32,8 @@ import java.util.stream.Collectors;
 public class ReviewService {
 
     private static final int MAX_DUE_PER_SESSION = 20;
-    private static final int MAX_NEW_PER_SESSION = 5;
+    /** 達成今日目標後，每次「繼續背單字」多給幾個新單字 */
+    private static final int EXTRA_NEW_WORDS = 10;
 
     private final WordReviewRepository reviewRepository;
     private final WordRepository wordRepository;
@@ -43,9 +44,9 @@ public class ReviewService {
     private final WordResponseMapper wordResponseMapper;
     private final Clock clock;
 
-    /** 取得本次複習單字（到期複習 + 新單字） */
+    /** 取得本次複習單字（到期複習 + 今日目標內的新單字）；keepGoing 表示今天的都做完後，再多給一些新單字 */
     @Transactional(readOnly = true)
-    public List<WordResponse> getReviewWords(String email, Long bookId) {
+    public List<WordResponse> getReviewWords(String email, Long bookId, boolean keepGoing) {
         User user = getUser(email);
         WordBook book = wordBookRepository.findById(bookId)
                 .orElseThrow(() -> new IllegalArgumentException("單字本不存在"));
@@ -62,8 +63,12 @@ public class ReviewService {
         List<Word> result = new ArrayList<>();
         dueReviews.stream().map(WordReview::getWord).forEach(result::add);
 
-        // 剩餘名額填入新單字
-        int newSlots = Math.min(MAX_NEW_PER_SESSION, MAX_DUE_PER_SESSION - result.size());
+        // 剩餘名額填入今日目標還沒學的新單字
+        long learnedToday = countNewLearnedToday(user.getId()).getOrDefault(bookId, 0L);
+        int newSlots = (int) Math.min(user.getDailyNewGoal() - learnedToday, MAX_DUE_PER_SESSION - result.size());
+        if (keepGoing && result.isEmpty() && newSlots <= 0) {
+            newSlots = EXTRA_NEW_WORDS;
+        }
         if (newSlots > 0) {
             result.addAll(wordRepository.findNewWordsForReview(bookId, user.getId(), PageRequest.of(0, newSlots)));
         }
@@ -90,13 +95,14 @@ public class ReviewService {
                     r.setUser(user);
                     r.setWord(word);
                     r.setNextReviewAt(LocalDate.now(clock));
+                    r.setFirstReviewedOn(LocalDate.now(clock));
                     return r;
                 });
 
         applySM2(review, correct);
         reviewRepository.save(review);
 
-        statsService.recordDailyActivity(user);
+        statsService.recordAnswer(user, word, correct);
         int level = proficiencyService.updateStatus(user, word, correct);
         return new ReviewResultResponse(before, Creature.of(wordId, level, false));
     }
@@ -113,19 +119,18 @@ public class ReviewService {
             return List.of();
         }
 
-        // 批次取得到期數與新單字數，各只打一次 DB
-        Map<Long, Long> dueMap = new HashMap<>();
-        reviewRepository.countDueByBookForUser(user.getId(), LocalDate.now(clock))
-                .forEach(row -> dueMap.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue()));
-
-        Map<Long, Long> newMap = new HashMap<>();
-        wordRepository.countNewWordsByBookIdsForUser(bookIds, user.getId())
-                .forEach(row -> newMap.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue()));
+        // 批次取得到期數、新單字數與今天已學數，各只打一次 DB
+        Map<Long, Long> dueMap = toCountMap(
+                reviewRepository.countDueByBookForUser(user.getId(), LocalDate.now(clock)));
+        Map<Long, Long> newMap = toCountMap(
+                wordRepository.countNewWordsByBookIdsForUser(bookIds, user.getId()));
+        Map<Long, Long> learnedMap = countNewLearnedToday(user.getId());
 
         return books.stream()
                 .map(book -> {
                     long dueCount = dueMap.getOrDefault(book.getId(), 0L);
-                    long newCount = Math.min(newMap.getOrDefault(book.getId(), 0L), MAX_NEW_PER_SESSION);
+                    long newLeft = Math.max(0, user.getDailyNewGoal() - learnedMap.getOrDefault(book.getId(), 0L));
+                    long newCount = Math.min(newMap.getOrDefault(book.getId(), 0L), newLeft);
                     return new BookReviewStats(book.getId(), book.getName(), dueCount, newCount);
                 })
                 .filter(stats -> stats.getDueCount() > 0 || stats.getNewCount() > 0)
@@ -156,6 +161,17 @@ public class ReviewService {
 
         review.setNextReviewAt(LocalDate.now(clock).plusDays(review.getInterval()));
         review.setLastReviewedAt(LocalDateTime.now());
+    }
+
+    /** 今天每本單字本已學的新單字數 */
+    private Map<Long, Long> countNewLearnedToday(Long userId) {
+        return toCountMap(reviewRepository.countNewLearnedByBookForUser(userId, LocalDate.now(clock)));
+    }
+
+    private static Map<Long, Long> toCountMap(List<Object[]> rows) {
+        Map<Long, Long> map = new HashMap<>();
+        rows.forEach(row -> map.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue()));
+        return map;
     }
 
     // ── 共用 ──────────────────────────────────────────────────────────────────

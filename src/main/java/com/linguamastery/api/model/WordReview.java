@@ -42,6 +42,10 @@ public class WordReview {
     @Column(name = "next_review_at", nullable = false)
     private LocalDate nextReviewAt;
 
+    /** 第一次複習的日期，用來計算今天學了幾個新單字；加入此欄位前的舊紀錄為 null */
+    @Column(name = "first_reviewed_on")
+    private LocalDate firstReviewedOn;
+
     /** 最後一次複習時間 */
     @Column(name = "last_reviewed_at")
     private LocalDateTime lastReviewedAt;

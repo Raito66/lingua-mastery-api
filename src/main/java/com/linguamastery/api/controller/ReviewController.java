@@ -28,12 +28,14 @@ public class ReviewController {
         return ResponseEntity.ok(reviewService.getReviewStats(userDetails.getUsername()));
     }
 
-    /** 取得指定單字本的今日複習單字（到期 + 新單字） */
+    /** 取得指定單字本的今日複習單字（到期 + 新單字）；keepGoing=true 時，達成今日目標後仍會再給新單字。
+     * v1.0.7 以前的 App 不會送這個參數，也沒有「繼續背」按鈕，所以沒送時當作 true，才不會學完目標就卡住 */
     @GetMapping("/{bookId}")
     public ResponseEntity<List<WordResponse>> getReviewWords(
             @AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable Long bookId) {
-        return ResponseEntity.ok(reviewService.getReviewWords(userDetails.getUsername(), bookId));
+            @PathVariable Long bookId,
+            @RequestParam(defaultValue = "true") boolean keepGoing) {
+        return ResponseEntity.ok(reviewService.getReviewWords(userDetails.getUsername(), bookId, keepGoing));
     }
 
     /** 提交複習結果，依 SM-2 更新下次複習排程，回傳餵食前後的生物 */

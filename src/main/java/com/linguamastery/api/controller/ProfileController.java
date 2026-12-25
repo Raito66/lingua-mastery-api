@@ -1,6 +1,7 @@
 package com.linguamastery.api.controller;
 
 import com.linguamastery.api.dto.ChangePasswordRequest;
+import com.linguamastery.api.dto.DailyGoalRequest;
 import com.linguamastery.api.dto.MessageResponse;
 import com.linguamastery.api.dto.ProfileRequest;
 import com.linguamastery.api.dto.ProfileResponse;
@@ -29,6 +30,14 @@ public class ProfileController {
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody ProfileRequest request) {
         return ResponseEntity.ok(profileService.updateProfile(userDetails.getUsername(), request));
+    }
+
+    /** 設定每本單字本每天要學幾個新單字 */
+    @PutMapping("/daily-goal")
+    public ResponseEntity<ProfileResponse> updateDailyGoal(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody DailyGoalRequest request) {
+        return ResponseEntity.ok(profileService.updateDailyGoal(userDetails.getUsername(), request));
     }
 
     @PutMapping("/password")

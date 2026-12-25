@@ -2,11 +2,9 @@ package com.linguamastery.api.service;
 
 import com.linguamastery.api.dto.StudyResultRequest;
 import com.linguamastery.api.dto.WordResponse;
-import com.linguamastery.api.model.StudyLog;
 import com.linguamastery.api.model.User;
 import com.linguamastery.api.model.Word;
 import com.linguamastery.api.model.WordBook;
-import com.linguamastery.api.repository.StudyLogRepository;
 import com.linguamastery.api.repository.UserRepository;
 import com.linguamastery.api.repository.WordBookRepository;
 import com.linguamastery.api.repository.WordRepository;
@@ -26,7 +24,6 @@ public class StudyService {
     private final WordRepository wordRepository;
     private final WordBookRepository wordBookRepository;
     private final UserRepository userRepository;
-    private final StudyLogRepository studyLogRepository;
     private final StatsService statsService;
     private final ProficiencyService proficiencyService;
     private final WordResponseMapper wordResponseMapper;
@@ -55,13 +52,7 @@ public class StudyService {
             throw new SecurityException("無權限操作此資源");
         }
 
-        StudyLog log = new StudyLog();
-        log.setUser(user);
-        log.setWord(word);
-        log.setCorrect(request.getCorrect());
-        studyLogRepository.save(log);
-
-        statsService.recordDailyActivity(user);
+        statsService.recordAnswer(user, word, request.getCorrect());
         proficiencyService.updateStatus(user, word, request.getCorrect());
     }
 

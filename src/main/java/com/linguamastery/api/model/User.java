@@ -43,6 +43,16 @@ public class User {
     @Column(name = "display_name", length = 50)
     private String displayName;
 
+    private static final int DEFAULT_DAILY_NEW_GOAL = 10;
+
+    /** 每本單字本每天要學幾個新單字；沒設定過為 null，用預設值 */
+    @Column(name = "daily_new_goal")
+    private Integer dailyNewGoal;
+
+    public int getDailyNewGoal() {
+        return dailyNewGoal == null ? DEFAULT_DAILY_NEW_GOAL : dailyNewGoal;
+    }
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

@@ -7,6 +7,8 @@ import com.linguamastery.api.model.WordBook;
 import com.linguamastery.api.service.BuiltinBookService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -44,19 +46,8 @@ class BuiltinBookTest extends IntegrationTest {
         verifyEmail(owner);
 
         List<WordBook> books = wordBookRepository.findByUserIdOrderByCreatedAtDesc(owner.getId());
-        assertThat(books).extracting(WordBook::getLanguage)
-                .containsExactlyInAnyOrder(Language.JAPANESE, Language.ENGLISH);
-        for (WordBook book : books) {
-            List<Word> words = wordRepository.findByBookIdOrderByCreatedAtDesc(book.getId());
-            assertThat(words).hasSizeGreaterThan(300).allSatisfy(w -> {
-                assertThat(w.getTranslation()).isNotBlank();
-                assertThat(w.getLanguage()).isEqualTo(book.getLanguage());
-                assertThat(w.getLevel().getLanguage()).isEqualTo(book.getLanguage());
-            });
-            assertThat(words).extracting(Word::getWord).doesNotHaveDuplicates();
-            // 翻譯重複時，選擇題會出現兩個一樣的選項
-            assertThat(words).extracting(Word::getTranslation).doesNotHaveDuplicates();
-        }
+        assertThat(books).extracting(WordBook::getBuiltinKey)
+                .containsExactlyInAnyOrder("jlpt-n5", "english-basic");
         Word meet = wordRepository.findByBookIdOrderByCreatedAtDesc(bookIn(books, Language.JAPANESE)).get(1);
         assertThat(meet.getWord()).isEqualTo("会う");
         assertThat(meet.getReading()).isEqualTo("あう");
@@ -64,10 +55,77 @@ class BuiltinBookTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("早期加入、還沒有例句的單字會補上內建例句，自己寫的例句和自己的單字本不受影響")
+    void fillsMissingExamples() throws Exception {
+        User owner = createUser(true);
+        add(owner, "jlpt-n5").andExpect(status().isOk());
+        WordBook book = wordBookRepository.findByUserIdOrderByCreatedAtDesc(owner.getId()).get(0);
+        List<Word> words = wordRepository.findByBookIdOrderByCreatedAtDesc(book.getId()).subList(0, 4);
+        String builtin = words.get(0).getExample();
+        words.get(0).setExample(null);
+        words.get(1).setExample(words.get(1).getExample().split("\n")[0]); // 只有原文，沒有翻譯
+        words.get(2).setExample("自己寫的例句");
+        words.get(3).setExample(""); // 使用者清空的
+        wordRepository.saveAll(words);
+        WordBook own = createBook(owner);
+        createWord(own, words.get(0).getWord());
+
+        mvc.perform(get("/api/books/" + book.getId() + "/words").with(user(owner.getEmail())))
+                .andExpect(jsonPath("$[0].example").value(builtin))
+                .andExpect(jsonPath("$[1].example").value(org.hamcrest.Matchers.containsString("\n")))
+                .andExpect(jsonPath("$[2].example").value("自己寫的例句"))
+                .andExpect(jsonPath("$[3].example").value(""));
+        mvc.perform(get("/api/books/" + own.getId() + "/words").with(user(owner.getEmail())))
+                .andExpect(jsonPath("$[0].example").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"jlpt-n5,JAPANESE,709", "jlpt-n4,JAPANESE,667", "english-basic,ENGLISH,376", "toeic-service-list,ENGLISH,1250"})
+    @DisplayName("單字庫每一本的內容都完整，沒有重複")
+    void everyBookIsValid(String key, Language language, int size) throws Exception {
+        User owner = createUser(true);
+
+        add(owner, key).andExpect(status().isOk()).andExpect(jsonPath("$.wordCount").value(size));
+
+        Long bookId = wordBookRepository.findByUserIdOrderByCreatedAtDesc(owner.getId()).get(0).getId();
+        List<Word> words = wordRepository.findByBookIdOrderByCreatedAtDesc(bookId);
+        assertThat(words).hasSize(size).allSatisfy(w -> {
+            assertThat(w.getWord()).isNotBlank();
+            assertThat(w.getTranslation()).isNotBlank();
+            assertThat(w.getLanguage()).isEqualTo(language);
+            // 例句和中文翻譯各一行
+            assertThat(w.getExample()).as(w.getWord()).matches("\\S.*\\S\n\\S.*\\S");
+            if (w.getLevel() != null) assertThat(w.getLevel().getLanguage()).isEqualTo(language);
+            // 有漢字就要有讀音
+            if (language == Language.JAPANESE && w.getWord().codePoints().anyMatch(Character::isIdeographic)) {
+                assertThat(w.getReading()).as(w.getWord()).isNotBlank();
+            }
+        });
+        assertThat(words).extracting(Word::getWord).doesNotHaveDuplicates();
+        // 翻譯重複時，選擇題會出現兩個一樣的選項
+        assertThat(words).extracting(Word::getTranslation).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("加入前可以先預覽前 20 個單字")
+    void previewsWords() throws Exception {
+        User owner = createUser(true);
+
+        mvc.perform(get("/api/books/builtin/toeic-service-list/words").with(user(owner.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(20)))
+                .andExpect(jsonPath("$[1].word").value("vacation"))
+                .andExpect(jsonPath("$[1].translation").value("假期；休假"));
+        mvc.perform(get("/api/books/builtin/nope/words").with(user(owner.getEmail())))
+                .andExpect(status().is4xxClientError());
+        assertThat(wordBookRepository.findByUserIdOrderByCreatedAtDesc(owner.getId())).isEmpty();
+    }
+
+    @Test
     @DisplayName("內建單字本加入失敗時，Email 仍驗證成功")
     void verificationSurvivesBuiltinFailure() throws Exception {
         User owner = createUnverifiedUser();
-        doThrow(new IllegalStateException("boom")).when(builtinBookService).addAll(anyString());
+        doThrow(new IllegalStateException("boom")).when(builtinBookService).addStarterBooks(anyString());
 
         verifyEmail(owner);
 
@@ -85,9 +143,8 @@ class BuiltinBookTest extends IntegrationTest {
         add(owner, "nope").andExpect(status().is4xxClientError());
 
         mvc.perform(get("/api/books/builtin").with(user(owner.getEmail())))
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].added").value(true))
-                .andExpect(jsonPath("$[1].added").value(false));
+                .andExpect(jsonPath("$", hasSize(4)))
+                .andExpect(jsonPath("$[?(@.added == true)].key").value("jlpt-n5"));
         mvc.perform(get("/api/books/builtin").with(user(other.getEmail())))
                 .andExpect(jsonPath("$[0].added").value(false));
 

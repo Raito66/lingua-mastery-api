@@ -57,4 +57,5 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    systemProperty 'user.timezone', 'UTC' // 和正式機一樣，才測得到台灣時間換日的問題
 }

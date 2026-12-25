@@ -13,7 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -22,6 +26,8 @@ import java.util.stream.Collectors;
 public class QuizService {
 
     private static final int QUIZ_SIZE = 10;
+    private static final int WRONG_OPTIONS = 3;
+    private static final int OTHER_BOOK_CANDIDATES = 20; // 多取一些，扣掉意思重疊的才夠用
     private static final int MIN_OPTIONS = 2; // 至少要有 2 個選項才算有效題目
 
     private final WordRepository wordRepository;
@@ -66,14 +72,16 @@ public class QuizService {
             pool.set(j, tmp);
         }
 
-        // 取前 3 個錯誤選項
-        List<String> wrongOptions = new ArrayList<>(pool.subList(0, Math.min(3, pool.size())));
+        // 取 3 個錯誤選項；和正確答案或其他選項意思重疊的跳過，否則會有兩個都對的選項
+        List<String> wrongOptions = new ArrayList<>();
+        Set<String> usedMeanings = new HashSet<>(meanings(correct.getTranslation()));
+        addWrongOptions(wrongOptions, usedMeanings, pool);
 
         // 不足 3 個時從其他書補
-        if (wrongOptions.size() < 3) {
-            int needed = 3 - wrongOptions.size();
-            wordRepository.findRandomWordsFromOtherBooks(userId, bookId, needed)
-                    .stream().map(Word::getTranslation).forEach(wrongOptions::add);
+        if (wrongOptions.size() < WRONG_OPTIONS) {
+            addWrongOptions(wrongOptions, usedMeanings,
+                    wordRepository.findRandomWordsFromOtherBooks(userId, bookId, OTHER_BOOK_CANDIDATES)
+                            .stream().map(Word::getTranslation).toList());
         }
 
         // 將正確答案放在 index 0，然後用 Fisher-Yates 追蹤其位置
@@ -99,6 +107,27 @@ public class QuizService {
                 options,
                 correctIndex
         );
+    }
+
+    private static void addWrongOptions(List<String> wrongOptions, Set<String> usedMeanings, List<String> candidates) {
+        for (String candidate : candidates) {
+            if (wrongOptions.size() == WRONG_OPTIONS) return;
+            Set<String> meanings = meanings(candidate);
+            if (Collections.disjoint(usedMeanings, meanings)) {
+                wrongOptions.add(candidate);
+                usedMeanings.addAll(meanings);
+            }
+        }
+    }
+
+    /** 把翻譯拆成個別意思，例如「來；去（尊敬語）」→ 來、去；「準時的」和「準時地」視為相同 */
+    private static Set<String> meanings(String translation) {
+        Set<String> meanings = Arrays.stream(translation.replaceAll("（[^）]*）|\\([^)]*\\)|…", "").split("[；;、，,／/]"))
+                .map(String::trim)
+                .map(m -> m.length() > 1 ? m.replaceAll("[的地]$", "") : m)
+                .filter(m -> !m.isEmpty())
+                .collect(Collectors.toSet());
+        return meanings.isEmpty() ? Set.of(translation) : meanings;
     }
 
     private User getUser(String email) {

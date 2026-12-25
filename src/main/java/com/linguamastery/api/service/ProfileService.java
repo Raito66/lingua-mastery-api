@@ -1,6 +1,7 @@
 package com.linguamastery.api.service;
 
 import com.linguamastery.api.dto.ChangePasswordRequest;
+import com.linguamastery.api.dto.DailyGoalRequest;
 import com.linguamastery.api.dto.MessageResponse;
 import com.linguamastery.api.dto.ProfileRequest;
 import com.linguamastery.api.dto.ProfileResponse;
@@ -22,7 +23,7 @@ public class ProfileService {
     public ProfileResponse getProfile(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("用戶不存在"));
-        return new ProfileResponse(user.getEmail(), user.getDisplayName());
+        return toResponse(user);
     }
 
     @Transactional
@@ -31,7 +32,20 @@ public class ProfileService {
                 .orElseThrow(() -> new IllegalArgumentException("用戶不存在"));
         user.setDisplayName(request.getDisplayName().trim());
         userRepository.save(user);
-        return new ProfileResponse(user.getEmail(), user.getDisplayName());
+        return toResponse(user);
+    }
+
+    @Transactional
+    public ProfileResponse updateDailyGoal(String email, DailyGoalRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("用戶不存在"));
+        user.setDailyNewGoal(request.getDailyNewGoal());
+        userRepository.save(user);
+        return toResponse(user);
+    }
+
+    private static ProfileResponse toResponse(User user) {
+        return new ProfileResponse(user.getEmail(), user.getDisplayName(), user.getDailyNewGoal());
     }
 
     @Transactional

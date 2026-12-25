@@ -9,5 +9,5 @@ public class BookReviewStats {
     private Long bookId;
     private String bookName;
     private long dueCount;   // 已學過、今日需複習
-    private long newCount;   // 尚未學過的新單字（上限 5）
+    private long newCount;   // 離今日目標還差幾個新單字
 }
